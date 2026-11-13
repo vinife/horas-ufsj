@@ -7,8 +7,15 @@ import {
   trimmedString,
 } from "./common.schema";
 
-export const internshipFormDataSchema = z
+// O aluno envia apenas o termo; os dados do estágio são preenchidos pela
+// coordenação ao assinar e aprovar.
+export const internshipSubmissionFormDataSchema = z.object({
+  file: fileSchema,
+});
+
+const approveInternshipSubmissionSchema = z
   .object({
+    decision: z.literal("allow"),
     file: fileSchema,
     company: trimmedString.min(1).max(160),
     supervisor: trimmedString.min(1).max(160),
@@ -20,20 +27,17 @@ export const internshipFormDataSchema = z
     path: ["end"],
   });
 
-export const reviewInternshipSubmissionSchema = z
-  .object({
-    decision: z.enum(["allow", "deny"]),
-    commentary: trimmedString.max(1000).optional(),
-  })
-  .superRefine((value, ctx) => {
-    if (value.decision === "deny" && !value.commentary?.trim()) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["commentary"],
-        message: "Comentário é obrigatório ao negar a submissão.",
-      });
-    }
-  });
+const denyInternshipSubmissionSchema = z.object({
+  decision: z.literal("deny"),
+  commentary: trimmedString
+    .min(1, { message: "Comentário é obrigatório ao negar a submissão." })
+    .max(1000),
+});
+
+export const reviewInternshipSubmissionSchema = z.discriminatedUnion(
+  "decision",
+  [approveInternshipSubmissionSchema, denyInternshipSubmissionSchema],
+);
 
 export const finalizeInternshipSchema = z.object({
   status: z.enum(["COMPLETED", "TERMINATED"]),
@@ -45,7 +49,9 @@ export const internshipSearchQuerySchema = z.object({
   pageSize: pageSizeSchema,
 });
 
-export type InternshipFormInput = z.infer<typeof internshipFormDataSchema>;
+export type InternshipSubmissionFormInput = z.infer<
+  typeof internshipSubmissionFormDataSchema
+>;
 export type ReviewInternshipSubmissionInput = z.infer<
   typeof reviewInternshipSubmissionSchema
 >;

@@ -5,22 +5,33 @@ import type {
   Internship,
   InternshipDocument,
   InternshipSubmission,
+  InternshipSubmissionFile,
+  Prisma,
   User,
 } from "@prisma/client";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 
+export type AdminInternshipSubmissionFilePayload = {
+  id: string;
+  version: number;
+  stage: "STUDENT_SUBMITTED" | "ADMIN_SIGNED";
+  fileName: string;
+  createdAt: string;
+};
+
 export type AdminInternshipSubmissionPayload = {
   id: string;
   kind: "INITIAL" | "EXTENSION";
-  company: string;
-  supervisor: string;
-  start: string;
-  end: string;
+  company: string | null;
+  supervisor: string | null;
+  start: string | null;
+  end: string | null;
   fileUrl: string;
   status: "PENDING" | "APPROVED" | "REJECTED";
   feedback: string | null;
   createdAt: string;
+  files: AdminInternshipSubmissionFilePayload[];
 };
 
 export type AdminInternshipDocumentPayload = {
@@ -42,15 +53,23 @@ export type AdminInternshipRow = {
   name: string | null;
   email: string;
   status: "PENDING" | "REJECTED" | "ACTIVE" | "COMPLETED" | "TERMINATED";
-  company: string;
-  supervisor: string;
-  start: string;
-  end: string;
+  company: string | null;
+  supervisor: string | null;
+  start: string | null;
+  end: string | null;
+  finalizedAt: string | null;
   feedback: string | null;
   submissions: AdminInternshipSubmissionPayload[];
   documents: AdminInternshipDocumentPayload[];
   certificate: { hours: number | null } | null;
 };
+
+export const adminInternshipInclude = {
+  user: { select: { name: true, email: true } },
+  submissions: { include: { files: true } },
+  documents: true,
+  certificate: true,
+} satisfies Prisma.InternshipInclude;
 
 export async function requireInternshipAdmin(
   request: NextRequest,
@@ -87,19 +106,28 @@ export async function requireInternshipAdmin(
 }
 
 function toSubmissionPayload(
-  submission: InternshipSubmission,
+  submission: InternshipSubmission & { files?: InternshipSubmissionFile[] },
 ): AdminInternshipSubmissionPayload {
   return {
     id: submission.id,
     kind: submission.kind,
     company: submission.company,
     supervisor: submission.supervisor,
-    start: submission.start.toISOString(),
-    end: submission.end.toISOString(),
+    start: submission.start?.toISOString() ?? null,
+    end: submission.end?.toISOString() ?? null,
     fileUrl: submission.fileUrl,
     status: submission.status,
     feedback: submission.feedback,
     createdAt: submission.createdAt.toISOString(),
+    files: [...(submission.files ?? [])]
+      .sort((a, b) => a.version - b.version)
+      .map((file) => ({
+        id: file.id,
+        version: file.version,
+        stage: file.stage,
+        fileName: file.fileName,
+        createdAt: file.createdAt.toISOString(),
+      })),
   };
 }
 
@@ -118,7 +146,9 @@ function toDocumentPayload(
 
 export function toAdminInternshipRow(
   internship: Internship & {
-    submissions: InternshipSubmission[];
+    submissions: (InternshipSubmission & {
+      files?: InternshipSubmissionFile[];
+    })[];
     user: Pick<User, "name" | "email">;
     documents?: InternshipDocument[];
     certificate?: Certificate | null;
@@ -132,8 +162,9 @@ export function toAdminInternshipRow(
     status: internship.status,
     company: internship.company,
     supervisor: internship.supervisor,
-    start: internship.start.toISOString(),
-    end: internship.end.toISOString(),
+    start: internship.start?.toISOString() ?? null,
+    end: internship.end?.toISOString() ?? null,
+    finalizedAt: internship.finalizedAt?.toISOString() ?? null,
     feedback: internship.feedback,
     submissions: [...internship.submissions]
       .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
@@ -151,7 +182,7 @@ export function toAdminInternshipRow(
  * Deterministically picks which file backs the synthetic hours Certificate:
  * prefer the most recently approved FINAL_REPORT, then the most recently
  * approved COMPLETION_TERM, falling back to the INITIAL submission's file
- * (always present and approved once the internship reached ACTIVE).
+ * (the version signed by the coordination once the internship reached ACTIVE).
  */
 export async function resolveInternshipHoursFile(
   internshipId: string,

@@ -5,6 +5,7 @@ import type { Prisma } from "@prisma/client";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import {
+  adminInternshipInclude,
   compareInternshipRows,
   requireInternshipAdmin,
   toAdminInternshipRow,
@@ -37,12 +38,7 @@ export async function GET(request: NextRequest) {
 
   const internships = await db.internship.findMany({
     where,
-    include: {
-      user: { select: { name: true, email: true } },
-      submissions: true,
-      documents: true,
-      certificate: true,
-    },
+    include: adminInternshipInclude,
   });
 
   const sorted = [...internships].sort((a, b) =>

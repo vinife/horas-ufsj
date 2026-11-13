@@ -2,7 +2,8 @@ import { db } from "@/lib/db";
 import { getDriveClient } from "@/lib/drive";
 import { internshipDocumentUploadSchema } from "@/lib/schemas/internship-document.schema";
 import { validateFormData } from "@/lib/validators/validate-form-data";
-import type { InternshipDocumentKind, InternshipStatus, Prisma } from "@prisma/client";
+import { getDocumentIneligibilityReason } from "@/lib/internship/rules";
+import type { Prisma } from "@prisma/client";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import {
@@ -10,13 +11,6 @@ import {
   toDocumentPayload,
   uploadInternshipFile,
 } from "../_shared";
-
-const ELIGIBLE_STATUSES: Record<InternshipDocumentKind, InternshipStatus[]> = {
-  PARTIAL_REPORT: ["ACTIVE"],
-  COMPLETION_TERM: ["COMPLETED", "TERMINATED"],
-  FINAL_REPORT: ["COMPLETED", "TERMINATED"],
-  TERMINATION_TERM: ["TERMINATED"],
-};
 
 export async function POST(request: NextRequest) {
   const auth = await requireStudentSession(request);
@@ -26,7 +20,14 @@ export async function POST(request: NextRequest) {
   const internship = await db.internship.findFirst({
     where: { userId: session.sub },
     orderBy: { createdAt: "desc" },
-    select: { id: true, status: true },
+    select: {
+      id: true,
+      status: true,
+      start: true,
+      end: true,
+      finalizedAt: true,
+      documents: { select: { kind: true, status: true } },
+    },
   });
 
   if (!internship) {
@@ -50,14 +51,10 @@ export async function POST(request: NextRequest) {
 
   const { kind, file } = validationResult.data;
 
-  if (!ELIGIBLE_STATUSES[kind].includes(internship.status)) {
-    return NextResponse.json(
-      {
-        error:
-          "Este documento não pode ser enviado no status atual do estágio.",
-      },
-      { status: 409 },
-    );
+  // Art. 5º: prazos e condições de cada documento.
+  const ineligibilityReason = getDocumentIneligibilityReason(internship, kind);
+  if (ineligibilityReason) {
+    return NextResponse.json({ error: ineligibilityReason }, { status: 409 });
   }
 
   const drive = await getDriveClient();

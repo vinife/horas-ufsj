@@ -1,21 +1,41 @@
 import { db } from "@/lib/db";
+import { getDriveClient } from "@/lib/drive";
 import { enqueueEmail } from "@/lib/email/queue";
 import { studentStatusUpdateEmail } from "@/lib/email/templates";
-import { reviewInternshipSubmissionSchema } from "@/lib/schemas/internship.schema";
 import {
-  validateJsonRequest,
-  validateRouteParams,
-} from "@/lib/validators/validate-request";
+  buildSubmissionFileName,
+  getExtensionNumber,
+  getNextSubmissionFileVersion,
+  getStudentFolderName,
+  uploadToInternshipFolder,
+} from "@/lib/internship/submission-files";
+import { formatRuleDate, isValidExtensionEnd } from "@/lib/internship/rules";
+import { reviewInternshipSubmissionSchema } from "@/lib/schemas/internship.schema";
+import { validateFormData } from "@/lib/validators/validate-form-data";
+import { validateRouteParams } from "@/lib/validators/validate-request";
 import type { InternshipStatus } from "@prisma/client";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { requireInternshipAdmin, toAdminInternshipRow } from "../_shared";
+import {
+  adminInternshipInclude,
+  requireInternshipAdmin,
+  toAdminInternshipRow,
+} from "../_shared";
 
 const routeParamsSchema = z.object({
   id: z.string().trim().min(1),
 });
 
+/**
+ * Avalia a submissão (termo inicial ou aditivo) enviada pelo aluno.
+ *
+ * Recebe multipart/form-data:
+ * - allow: dados do estágio preenchidos pela coordenação + arquivo assinado.
+ *   O arquivo é salvo como nova versão ("final-assinado-coordenacao") e
+ *   passa a ser o arquivo vigente da submissão; o estágio fica ACTIVE.
+ * - deny: comentário obrigatório; o aluno pode reenviar uma nova versão.
+ */
 export async function PATCH(
   request: NextRequest,
   context: { params: Promise<{ id: string }> },
@@ -27,15 +47,26 @@ export async function PATCH(
   const validatedParams = validateRouteParams(params, routeParamsSchema);
   if (validatedParams instanceof Response) return validatedParams;
 
-  const body = await validateJsonRequest(
-    request,
+  const form = await request.formData();
+  const validationResult = validateFormData(
+    form,
     reviewInternshipSubmissionSchema,
   );
-  if (body instanceof Response) return body;
+  if (!validationResult.success) {
+    return NextResponse.json(
+      { error: validationResult.error, issues: validationResult.issues },
+      { status: 422 },
+    );
+  }
+  const body = validationResult.data;
 
   const submission = await db.internshipSubmission.findUnique({
     where: { id: validatedParams.id },
-    include: { internship: true },
+    include: {
+      internship: {
+        include: { user: { select: { id: true, name: true, email: true } } },
+      },
+    },
   });
 
   if (!submission) {
@@ -45,26 +76,87 @@ export async function PATCH(
     );
   }
 
+  if (submission.status !== "PENDING") {
+    return NextResponse.json(
+      { error: "Esta submissão já foi avaliada." },
+      { status: 409 },
+    );
+  }
+
   const internship = submission.internship;
-  const commentary = body.commentary?.trim() || null;
 
   if (body.decision === "allow") {
+    // Art. 4º II: o aditivo precisa estender a data de término vigente.
+    if (
+      submission.kind === "EXTENSION" &&
+      !isValidExtensionEnd(internship.end, body.end)
+    ) {
+      return NextResponse.json(
+        {
+          error: `A nova data de término do aditivo deve ser posterior a ${formatRuleDate(internship.end!)}.`,
+        },
+        { status: 422 },
+      );
+    }
+
+    const version = await getNextSubmissionFileVersion(submission.id);
+    const fileName = buildSubmissionFileName({
+      kind: submission.kind,
+      extensionNumber:
+        submission.kind === "EXTENSION"
+          ? await getExtensionNumber(internship.id, submission.createdAt)
+          : undefined,
+      version,
+      stage: "ADMIN_SIGNED",
+      originalName: body.file.name,
+    });
+
+    const drive = await getDriveClient();
+    const { fileUrl, fileId } = await uploadToInternshipFolder(
+      drive,
+      getStudentFolderName(internship.user),
+      body.file,
+      fileName,
+    );
+
+    // Um aditivo não altera a data de início do estágio.
     const nextInternshipStart =
-      submission.kind === "INITIAL" ? submission.start : internship.start;
+      submission.kind === "INITIAL" || !internship.start
+        ? body.start
+        : internship.start;
 
     await db.$transaction([
       db.internshipSubmission.update({
         where: { id: submission.id },
-        data: { status: "APPROVED", reviewedAt: new Date(), feedback: null },
+        data: {
+          company: body.company,
+          supervisor: body.supervisor,
+          start: body.start,
+          end: body.end,
+          fileUrl,
+          fileId,
+          status: "APPROVED",
+          reviewedAt: new Date(),
+          feedback: null,
+          files: {
+            create: {
+              version,
+              stage: "ADMIN_SIGNED",
+              fileName,
+              fileUrl,
+              fileId,
+            },
+          },
+        },
       }),
       db.internship.update({
         where: { id: internship.id },
         data: {
           status: "ACTIVE",
-          company: submission.company,
-          supervisor: submission.supervisor,
+          company: body.company,
+          supervisor: body.supervisor,
           start: nextInternshipStart,
-          end: submission.end,
+          end: body.end,
           feedback: null,
         },
       }),
@@ -79,14 +171,14 @@ export async function PATCH(
         data: {
           status: "REJECTED",
           reviewedAt: new Date(),
-          feedback: commentary,
+          feedback: body.commentary,
         },
       }),
       db.internship.update({
         where: { id: internship.id },
         data: {
           status: nextInternshipStatus,
-          feedback: commentary,
+          feedback: body.commentary,
         },
       }),
     ]);
@@ -94,12 +186,7 @@ export async function PATCH(
 
   const updated = await db.internship.findUnique({
     where: { id: internship.id },
-    include: {
-      user: { select: { name: true, email: true } },
-      submissions: true,
-      documents: true,
-      certificate: true,
-    },
+    include: adminInternshipInclude,
   });
 
   if (!updated) {
@@ -110,16 +197,19 @@ export async function PATCH(
   }
 
   if (updated.user.email) {
-    const kindLabel = submission.kind === "EXTENSION" ? "Aditivo" : "Período inicial";
+    const kindLabel =
+      submission.kind === "EXTENSION" ? "Termo aditivo" : "Termo de compromisso";
     const { subject, html } = studentStatusUpdateEmail({
       studentName: updated.user.name ?? "aluno(a)",
       itemLabel: "Estágio",
       statusHeadline:
-        body.decision === "allow" ? `${kindLabel} aprovado` : `${kindLabel} rejeitado`,
+        body.decision === "allow"
+          ? `${kindLabel} assinado`
+          : `${kindLabel} rejeitado`,
       message:
         body.decision === "allow"
-          ? `Seu ${kindLabel.toLowerCase()} de estágio foi aprovado.`
-          : `Seu ${kindLabel.toLowerCase()} de estágio foi rejeitado. Motivo: ${commentary ?? "não informado"}.`,
+          ? `Seu ${kindLabel.toLowerCase()} foi assinado pela coordenação e já está disponível no sistema. O estágio está ativo.`
+          : `Seu ${kindLabel.toLowerCase()} foi rejeitado. Motivo: ${body.commentary}. Corrija e reenvie o arquivo pelo sistema.`,
     });
     await enqueueEmail({ to: updated.user.email, subject, html });
   }

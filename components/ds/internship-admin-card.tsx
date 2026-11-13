@@ -13,6 +13,7 @@ import { notify } from "@/components/ds/notification";
 import {
   InternshipAdminDialog,
   type AdminInternshipRow,
+  type SubmissionReviewPayload,
 } from "@/components/ds/internship-admin-dialog";
 import {
   PaginationControls,
@@ -171,23 +172,24 @@ export function InternshipAdminCard({
     });
   }, [queryClient, queryKey]);
 
-  const handleReviewSubmission = async (payload: {
-    submissionId: string;
-    decision: "allow" | "deny";
-    commentary?: string;
-  }) => {
-    const res = await fetch(
-      `${endpoint}/${payload.submissionId}`,
-      {
-        method: "PATCH",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          decision: payload.decision,
-          commentary: payload.commentary,
-        }),
-      },
-    );
+  const handleReviewSubmission = async (payload: SubmissionReviewPayload) => {
+    const formData = new FormData();
+    formData.append("decision", payload.decision);
+    if (payload.decision === "allow") {
+      formData.append("company", payload.company);
+      formData.append("supervisor", payload.supervisor);
+      formData.append("start", payload.start);
+      formData.append("end", payload.end);
+      formData.append("file", payload.file);
+    } else {
+      formData.append("commentary", payload.commentary);
+    }
+
+    const res = await fetch(`${endpoint}/${payload.submissionId}`, {
+      method: "PATCH",
+      credentials: "include",
+      body: formData,
+    });
 
     if (!res.ok) {
       const errorPayload = (await res.json().catch(() => ({}))) as {
@@ -379,7 +381,7 @@ export function InternshipAdminCard({
                         </div>
                       </TableCell>
                       <TableCell className="w-[20%] truncate text-left">
-                        {student.company}
+                        {student.company ?? "-"}
                       </TableCell>
                     </TableRow>
                   );

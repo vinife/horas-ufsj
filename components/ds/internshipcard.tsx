@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { CheckCircle2, Circle, FileSignature } from "lucide-react";
 import { Card } from "@/components/ds/card";
 import { Button } from "@/components/ds/button";
 import { notify } from "@/components/ds/notification";
@@ -17,19 +18,36 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { Spinner } from "@/components/ui/spinner";
+import {
+  formatRuleDate,
+  getCertificateChecklist,
+  getEligibleDocumentKinds as getEligibleDocumentKindsByRules,
+  getExtensionWindow,
+  getNextPartialReportDate,
+  isWithinExtensionWindow,
+} from "@/lib/internship/rules";
 import { cn } from "@/lib/utils";
+
+export type InternshipSubmissionFilePayload = {
+  id: string;
+  version: number;
+  stage: "STUDENT_SUBMITTED" | "ADMIN_SIGNED";
+  fileName: string;
+  createdAt: string;
+};
 
 export type InternshipSubmissionPayload = {
   id: string;
   kind: "INITIAL" | "EXTENSION";
-  company: string;
-  supervisor: string;
-  start: string;
-  end: string;
+  company: string | null;
+  supervisor: string | null;
+  start: string | null;
+  end: string | null;
   fileUrl: string;
   status: "PENDING" | "APPROVED" | "REJECTED";
   feedback: string | null;
   createdAt: string;
+  files: InternshipSubmissionFilePayload[];
 };
 
 export type InternshipDocumentPayload = {
@@ -44,10 +62,11 @@ export type InternshipDocumentPayload = {
 export type InternshipPayload = {
   id: string;
   status: "PENDING" | "REJECTED" | "ACTIVE" | "COMPLETED" | "TERMINATED";
-  company: string;
-  supervisor: string;
-  start: string;
-  end: string;
+  company: string | null;
+  supervisor: string | null;
+  start: string | null;
+  end: string | null;
+  finalizedAt: string | null;
   feedback: string | null;
   submissions: InternshipSubmissionPayload[];
   documents: InternshipDocumentPayload[];
@@ -83,13 +102,10 @@ const DOCUMENT_KIND_ACTION_LABELS: Record<InternshipDocumentKind, string> = {
 };
 
 function getEligibleDocumentKinds(
-  status: InternshipPayload["status"],
+  internship: InternshipPayload,
 ): InternshipDocumentKind[] {
-  return DOCUMENT_KIND_ORDER.filter((kind) => {
-    if (kind === "PARTIAL_REPORT") return status === "ACTIVE";
-    if (kind === "TERMINATION_TERM") return status === "TERMINATED";
-    return status === "COMPLETED" || status === "TERMINATED";
-  });
+  const eligible = getEligibleDocumentKindsByRules(internship);
+  return DOCUMENT_KIND_ORDER.filter((kind) => eligible.includes(kind));
 }
 
 type InternshipCardProps = {
@@ -111,9 +127,35 @@ async function fetchInternship(
   return data.internship ?? null;
 }
 
-function formatDate(input: string) {
+function formatDate(input: string | null) {
+  if (!input) return "-";
   const date = new Date(input);
   return Number.isNaN(date.getTime()) ? "-" : date.toLocaleDateString("pt-BR");
+}
+
+/** Link para a versão vigente da submissão (a assinada, após aprovação). */
+function SignedTermLink({
+  submission,
+  label,
+}: {
+  submission: InternshipSubmissionPayload;
+  label: string;
+}) {
+  const signedFile = submission.files.findLast(
+    (file) => file.stage === "ADMIN_SIGNED",
+  );
+  if (submission.status !== "APPROVED" || !signedFile) return null;
+
+  return (
+    <a
+      href={`/api/files/internship-submission-file/${signedFile.id}`}
+      className="inline-flex items-center gap-1.5 text-sm font-medium text-primary underline-offset-4 hover:underline"
+      title={signedFile.fileName}
+    >
+      <FileSignature className="h-4 w-4" />
+      {label}
+    </a>
+  );
 }
 
 function ExtensionSubitems({
@@ -142,6 +184,7 @@ function ExtensionSubitems({
           <span>
             {formatDate(submission.start)} – {formatDate(submission.end)}
           </span>
+          <SignedTermLink submission={submission} label="Ver aditivo assinado" />
         </div>
       ))}
 
@@ -161,8 +204,9 @@ function ExtensionSubitems({
             <Badge variant="pending">Aditivo em análise</Badge>
           )}
           <span>
-            {formatDate(latestExtension.start)} –{" "}
-            {formatDate(latestExtension.end)}
+            {latestExtension.status === "PENDING"
+              ? "Aguardando assinatura da coordenação"
+              : `Enviado em ${formatDate(latestExtension.createdAt)}`}
           </span>
         </div>
       ) : null}
@@ -218,6 +262,68 @@ function DocumentSubitems({
       ))}
     </div>
   );
+}
+
+/** Art. 5º II: documentos exigidos para a emissão do certificado. */
+function CertificateChecklist({ internship }: { internship: InternshipPayload }) {
+  const items = getCertificateChecklist(internship);
+  const nextPartialReportDate =
+    internship.status === "ACTIVE" || internship.status === "PENDING"
+      ? getNextPartialReportDate(internship)
+      : null;
+
+  return (
+    <div className="grid gap-2 rounded-lg border bg-muted/30 p-4">
+      <p className="text-sm font-medium text-foreground">
+        Para receber o certificado
+      </p>
+      <ul className="grid gap-1.5">
+        {items.map((item) => {
+          const done = item.approved >= item.required;
+          const Icon = done ? CheckCircle2 : Circle;
+          return (
+            <li
+              key={item.kind}
+              className="flex items-center gap-2 text-sm text-muted-foreground"
+            >
+              <Icon
+                className={cn(
+                  "h-4 w-4 shrink-0",
+                  done ? "text-primary" : "text-muted-foreground",
+                )}
+              />
+              <span>
+                {DOCUMENT_KIND_LABELS[item.kind]}
+                {item.required > 1
+                  ? ` (${item.approved}/${item.required} aprovados)`
+                  : done
+                    ? " aprovado"
+                    : ""}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="text-xs text-muted-foreground">
+        Um relatório parcial a cada 6 meses de estágio. O Termo de Realização e
+        o Relatório final são enviados após o término ou encerramento
+        antecipado{internship.status === "TERMINATED"
+          ? ", junto com o Termo de Rescisão"
+          : ""}
+        .
+        {nextPartialReportDate
+          ? ` Próximo relatório parcial a partir de ${formatRuleDate(nextPartialReportDate)}.`
+          : ""}
+      </p>
+    </div>
+  );
+}
+
+/** Art. 4º I: o aditivo é enviado entre 4 e 2 semanas antes do término. */
+function getExtensionWindowHint(end: string | null) {
+  if (!end) return null;
+  const { opensAt, closesAt } = getExtensionWindow(end);
+  return `Aditivo disponível de ${formatRuleDate(opensAt)} a ${formatRuleDate(closesAt)}`;
 }
 
 function formatStatus(status: InternshipPayload["status"]) {
@@ -278,9 +384,19 @@ export function InternshipCard({
   }, [queryClient, queryKey]);
 
   const status = internship ? formatStatus(internship.status) : null;
+  const initialSubmission =
+    internship?.submissions.find((submission) => submission.kind === "INITIAL") ??
+    null;
   const eligibleDocumentKinds = internship
-    ? getEligibleDocumentKinds(internship.status)
+    ? getEligibleDocumentKinds(internship)
     : [];
+  const canRequestExtension =
+    internship?.status === "ACTIVE" && isWithinExtensionWindow(internship.end);
+  const hasStarted =
+    internship !== null &&
+    internship !== undefined &&
+    internship.start !== null &&
+    internship.status !== "REJECTED";
 
   return (
     <Card className={cn("mx-auto w-full max-w-3xl", className)}>
@@ -289,8 +405,8 @@ export function InternshipCard({
           {title}
         </Card.Title>
         <Card.Description className="mx-auto max-w-md text-sm leading-relaxed text-muted-foreground sm:text-base">
-          Envie os comprovantes referentes ao seu estágio para validação da
-          coordenação.
+          Envie o termo do seu estágio. A coordenação preenche os dados,
+          assina e devolve o termo para dar início ao estágio.
         </Card.Description>
       </Card.Header>
 
@@ -306,12 +422,12 @@ export function InternshipCard({
                 Nenhum estágio cadastrado
               </p>
               <p className="text-xs text-muted-foreground">
-                Envie os dados e o comprovante do seu estágio para iniciar a
-                validação.
+                Envie o termo de compromisso para que a coordenação assine e
+                inicie o estágio.
               </p>
             </div>
             <Button intent="primary" onClick={() => openDialog("create")}>
-              Validar estágio
+              Enviar termo de compromisso
             </Button>
           </div>
         ) : (
@@ -319,7 +435,9 @@ export function InternshipCard({
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-2">
                 <p className="truncate font-medium text-foreground">
-                  Estágio na empresa {internship.company}
+                  {internship.company
+                    ? `Estágio na empresa ${internship.company}`
+                    : "Termo de compromisso enviado"}
                 </p>
                 {status ? (
                   internship.status === "REJECTED" ? (
@@ -338,16 +456,35 @@ export function InternshipCard({
                 ) : null}
               </div>
               <p className="text-sm text-muted-foreground">
-                {formatDate(internship.start)} – {formatDate(internship.end)}
-                {" · "}
-                {internship.supervisor}
+                {internship.company
+                  ? `${formatDate(internship.start)} – ${formatDate(internship.end)} · ${internship.supervisor ?? "-"}`
+                  : internship.status === "REJECTED"
+                    ? "Corrija o termo e reenvie para nova análise."
+                    : "Aguardando a coordenação preencher os dados e assinar o termo."}
               </p>
+              {initialSubmission ? (
+                <SignedTermLink
+                  submission={initialSubmission}
+                  label="Ver termo de compromisso assinado"
+                />
+              ) : null}
             </div>
 
             {internship.status === "ACTIVE" ? (
-              <Button intent="secondary" onClick={() => openDialog("extend")}>
-                Solicitar aditivo
-              </Button>
+              <div className="flex flex-col items-stretch gap-1 sm:items-end">
+                <Button
+                  intent="secondary"
+                  disabled={!canRequestExtension}
+                  onClick={() => openDialog("extend")}
+                >
+                  Solicitar aditivo
+                </Button>
+                {getExtensionWindowHint(internship.end) ? (
+                  <p className="text-xs text-muted-foreground sm:text-right">
+                    {getExtensionWindowHint(internship.end)}
+                  </p>
+                ) : null}
+              </div>
             ) : internship.status === "REJECTED" ? (
               <Button intent="secondary" onClick={() => openDialog("edit")}>
                 Corrigir e reenviar
@@ -371,6 +508,10 @@ export function InternshipCard({
           </div>
         ) : null}
 
+        {internship && hasStarted ? (
+          <CertificateChecklist internship={internship} />
+        ) : null}
+
         {internship ? (
           <ExtensionSubitems submissions={internship.submissions} />
         ) : null}
@@ -384,7 +525,6 @@ export function InternshipCard({
         open={isDialogOpen}
         onOpenChange={setIsDialogOpen}
         mode={dialogMode}
-        internship={internship ?? null}
         onSuccess={handleSuccess}
       />
 

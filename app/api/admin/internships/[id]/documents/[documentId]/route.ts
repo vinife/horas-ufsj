@@ -10,7 +10,11 @@ import {
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { requireInternshipAdmin, toAdminInternshipRow } from "../../../_shared";
+import {
+  adminInternshipInclude,
+  requireInternshipAdmin,
+  toAdminInternshipRow,
+} from "../../../_shared";
 
 const routeParamsSchema = z.object({
   id: z.string().trim().min(1),
@@ -64,12 +68,7 @@ export async function PATCH(
 
   const updated = await db.internship.findUnique({
     where: { id: validatedParams.id },
-    include: {
-      user: { select: { name: true, email: true } },
-      submissions: true,
-      documents: true,
-      certificate: true,
-    },
+    include: adminInternshipInclude,
   });
 
   if (!updated) {

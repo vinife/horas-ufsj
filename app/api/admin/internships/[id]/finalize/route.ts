@@ -1,6 +1,11 @@
 import { db } from "@/lib/db";
 import { enqueueEmail } from "@/lib/email/queue";
 import { studentStatusUpdateEmail } from "@/lib/email/templates";
+import {
+  canComplete,
+  canTerminateEarly,
+  formatRuleDate,
+} from "@/lib/internship/rules";
 import { finalizeInternshipSchema } from "@/lib/schemas/internship.schema";
 import {
   validateJsonRequest,
@@ -9,7 +14,11 @@ import {
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { requireInternshipAdmin, toAdminInternshipRow } from "../../_shared";
+import {
+  adminInternshipInclude,
+  requireInternshipAdmin,
+  toAdminInternshipRow,
+} from "../../_shared";
 
 const routeParamsSchema = z.object({
   id: z.string().trim().min(1),
@@ -47,15 +56,31 @@ export async function PATCH(
     );
   }
 
+  if (body.status === "COMPLETED" && !canComplete(internship.end)) {
+    return NextResponse.json(
+      {
+        error: internship.end
+          ? `O estágio só pode ser concluído a partir de ${formatRuleDate(internship.end)}. Para finalizar antes, use o encerramento antecipado.`
+          : "O estágio não possui data de término definida.",
+      },
+      { status: 409 },
+    );
+  }
+
+  if (body.status === "TERMINATED" && !canTerminateEarly(internship.end)) {
+    return NextResponse.json(
+      {
+        error:
+          "A data de término já foi atingida. Conclua o estágio em vez de encerrá-lo antecipadamente.",
+      },
+      { status: 409 },
+    );
+  }
+
   const updated = await db.internship.update({
     where: { id: internship.id },
-    data: { status: body.status },
-    include: {
-      user: { select: { name: true, email: true } },
-      submissions: true,
-      documents: true,
-      certificate: true,
-    },
+    data: { status: body.status, finalizedAt: new Date() },
+    include: adminInternshipInclude,
   });
 
   if (updated.user.email) {

@@ -1,13 +1,17 @@
 import { db } from "@/lib/db";
+import { getDriveClient } from "@/lib/drive";
 import {
-  ensureChildFolder,
-  ensureStudentFolder,
-  getDriveClient,
-  getDriveFileIdFromUrl,
-  getErrorMessage,
-  removeFileFromDrive,
-} from "@/lib/drive";
-import { internshipFormDataSchema } from "@/lib/schemas/internship.schema";
+  buildSubmissionFileName,
+  getExtensionNumber,
+  getNextSubmissionFileVersion,
+  getStudentFolderName,
+  uploadToInternshipFolder,
+} from "@/lib/internship/submission-files";
+import {
+  getExtensionWindowMessage,
+  isWithinExtensionWindow,
+} from "@/lib/internship/rules";
+import { internshipSubmissionFormDataSchema } from "@/lib/schemas/internship.schema";
 import { getSession, type SessionPayload } from "@/lib/session";
 import { validateFormData } from "@/lib/validators/validate-form-data";
 import type {
@@ -15,25 +19,32 @@ import type {
   Internship,
   InternshipDocument,
   InternshipSubmission,
+  InternshipSubmissionFile,
   Prisma,
 } from "@prisma/client";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
-import { Readable } from "node:stream";
 
-const INTERNSHIP_DRIVE_FOLDER = "Estagio";
+export type InternshipSubmissionFilePayload = {
+  id: string;
+  version: number;
+  stage: "STUDENT_SUBMITTED" | "ADMIN_SIGNED";
+  fileName: string;
+  createdAt: string;
+};
 
 export type InternshipSubmissionPayload = {
   id: string;
   kind: "INITIAL" | "EXTENSION";
-  company: string;
-  supervisor: string;
-  start: string;
-  end: string;
+  company: string | null;
+  supervisor: string | null;
+  start: string | null;
+  end: string | null;
   fileUrl: string;
   status: "PENDING" | "APPROVED" | "REJECTED";
   feedback: string | null;
   createdAt: string;
+  files: InternshipSubmissionFilePayload[];
 };
 
 export type InternshipDocumentPayload = {
@@ -52,30 +63,52 @@ export type InternshipDocumentPayload = {
 export type InternshipPayload = {
   id: string;
   status: "PENDING" | "REJECTED" | "ACTIVE" | "COMPLETED" | "TERMINATED";
-  company: string;
-  supervisor: string;
-  start: string;
-  end: string;
+  company: string | null;
+  supervisor: string | null;
+  start: string | null;
+  end: string | null;
+  finalizedAt: string | null;
   feedback: string | null;
   submissions: InternshipSubmissionPayload[];
   documents: InternshipDocumentPayload[];
   certificate: { hours: number | null } | null;
 };
 
-function toSubmissionPayload(
-  submission: InternshipSubmission,
+export const internshipPayloadInclude = {
+  submissions: { include: { files: true } },
+  documents: true,
+  certificate: true,
+} satisfies Prisma.InternshipInclude;
+
+export function toSubmissionFilePayload(
+  file: InternshipSubmissionFile,
+): InternshipSubmissionFilePayload {
+  return {
+    id: file.id,
+    version: file.version,
+    stage: file.stage,
+    fileName: file.fileName,
+    createdAt: file.createdAt.toISOString(),
+  };
+}
+
+export function toSubmissionPayload(
+  submission: InternshipSubmission & { files?: InternshipSubmissionFile[] },
 ): InternshipSubmissionPayload {
   return {
     id: submission.id,
     kind: submission.kind,
     company: submission.company,
     supervisor: submission.supervisor,
-    start: submission.start.toISOString(),
-    end: submission.end.toISOString(),
+    start: submission.start?.toISOString() ?? null,
+    end: submission.end?.toISOString() ?? null,
     fileUrl: submission.fileUrl,
     status: submission.status,
     feedback: submission.feedback,
     createdAt: submission.createdAt.toISOString(),
+    files: [...(submission.files ?? [])]
+      .sort((a, b) => a.version - b.version)
+      .map(toSubmissionFilePayload),
   };
 }
 
@@ -94,7 +127,9 @@ export function toDocumentPayload(
 
 export function toInternshipPayload(
   internship: Internship & {
-    submissions: InternshipSubmission[];
+    submissions: (InternshipSubmission & {
+      files?: InternshipSubmissionFile[];
+    })[];
     documents?: InternshipDocument[];
     certificate?: Certificate | null;
   },
@@ -104,8 +139,9 @@ export function toInternshipPayload(
     status: internship.status,
     company: internship.company,
     supervisor: internship.supervisor,
-    start: internship.start.toISOString(),
-    end: internship.end.toISOString(),
+    start: internship.start?.toISOString() ?? null,
+    end: internship.end?.toISOString() ?? null,
+    finalizedAt: internship.finalizedAt?.toISOString() ?? null,
     feedback: internship.feedback,
     submissions: [...internship.submissions]
       .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
@@ -138,48 +174,48 @@ export async function requireStudentSession(
   return { session };
 }
 
+function getSessionFolderName(session: SessionPayload) {
+  return getStudentFolderName({
+    id: session.sub,
+    name: session.name,
+    email: session.email,
+  });
+}
+
 export async function uploadInternshipFile(
   drive: Awaited<ReturnType<typeof getDriveClient>>,
   session: SessionPayload,
   file: File,
 ) {
-  const folderName =
-    session.name ?? session.email?.split("@")[0] ?? session.sub;
-  const studentFolder = await ensureStudentFolder(drive, folderName);
-  const typeFolder = await ensureChildFolder(
+  return uploadToInternshipFolder(
     drive,
-    studentFolder,
-    INTERNSHIP_DRIVE_FOLDER,
+    getSessionFolderName(session),
+    file,
+    file.name,
   );
+}
 
-  const arrayBuffer = await file.arrayBuffer();
-  const buffer = Buffer.from(arrayBuffer);
-  const stream = Readable.from(buffer);
-
-  const uploaded = await drive.files.create({
-    requestBody: {
-      name: file.name,
-      parents: [typeFolder.id],
-    },
-    media: {
-      mimeType: file.type || "application/octet-stream",
-      body: stream,
-    },
-    supportsAllDrives: true,
-    fields: "id, webViewLink",
+async function findStudentInternship(userId: string) {
+  return db.internship.findFirst({
+    where: { userId },
+    orderBy: { createdAt: "desc" },
+    include: internshipPayloadInclude,
   });
+}
 
-  // Não tentamos mais tornar o arquivo público ("anyone with the link") —
-  // a política do Workspace institucional da UFSJ bloqueia isso em Shared
-  // Drives. O arquivo é servido via
-  // app/api/files/internship-submission/[id]/route.ts, que baixa os bytes
-  // usando a conta de serviço (que já tem acesso garantido) e aplica o
-  // próprio controle de acesso da aplicação.
-
-  return {
-    fileUrl: uploaded.data.webViewLink ?? "",
-    fileId: uploaded.data.id ?? "",
-  };
+async function parseSubmissionFile(request: NextRequest) {
+  const form = await request.formData();
+  const validationResult = validateFormData(
+    form,
+    internshipSubmissionFormDataSchema,
+  );
+  if (!validationResult.success) {
+    return NextResponse.json(
+      { error: validationResult.error, issues: validationResult.issues },
+      { status: 422 },
+    );
+  }
+  return validationResult.data.file;
 }
 
 export async function GET(request: NextRequest) {
@@ -187,11 +223,7 @@ export async function GET(request: NextRequest) {
   if (auth instanceof Response) return auth;
   const { session } = auth;
 
-  const internship = await db.internship.findFirst({
-    where: { userId: session.sub },
-    orderBy: { createdAt: "desc" },
-    include: { submissions: true, documents: true, certificate: true },
-  });
+  const internship = await findStudentInternship(session.sub);
 
   return NextResponse.json(
     { internship: internship ? toInternshipPayload(internship) : null },
@@ -199,6 +231,7 @@ export async function GET(request: NextRequest) {
   );
 }
 
+/** Envio inicial do termo de compromisso (somente o arquivo). */
 export async function POST(request: NextRequest) {
   const auth = await requireStudentSession(request);
   if (auth instanceof Response) return auth;
@@ -222,22 +255,22 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const form = await request.formData();
-  const validationResult = validateFormData(form, internshipFormDataSchema);
-  if (!validationResult.success) {
-    return NextResponse.json(
-      { error: validationResult.error, issues: validationResult.issues },
-      { status: 422 },
-    );
-  }
+  const file = await parseSubmissionFile(request);
+  if (file instanceof Response) return file;
 
-  const { file, company, supervisor, start, end } = validationResult.data;
+  const fileName = buildSubmissionFileName({
+    kind: "INITIAL",
+    version: 1,
+    stage: "STUDENT_SUBMITTED",
+    originalName: file.name,
+  });
 
   const drive = await getDriveClient();
-  const { fileUrl, fileId } = await uploadInternshipFile(
+  const { fileUrl, fileId } = await uploadToInternshipFolder(
     drive,
-    session,
+    getSessionFolderName(session),
     file,
+    fileName,
   );
 
   const created = await db.$transaction(async (tx) => {
@@ -245,28 +278,32 @@ export async function POST(request: NextRequest) {
       data: {
         userId: session.sub,
         status: "PENDING",
-        company,
-        supervisor,
-        start,
-        end,
       } satisfies Prisma.InternshipUncheckedCreateInput,
     });
 
-    const submission = await tx.internshipSubmission.create({
+    await tx.internshipSubmission.create({
       data: {
         internshipId: internship.id,
         kind: "INITIAL",
-        company,
-        supervisor,
-        start,
-        end,
         fileUrl,
         fileId,
         status: "PENDING",
+        files: {
+          create: {
+            version: 1,
+            stage: "STUDENT_SUBMITTED",
+            fileName,
+            fileUrl,
+            fileId,
+          },
+        },
       } satisfies Prisma.InternshipSubmissionUncheckedCreateInput,
     });
 
-    return { ...internship, submissions: [submission] };
+    return tx.internship.findUniqueOrThrow({
+      where: { id: internship.id },
+      include: internshipPayloadInclude,
+    });
   });
 
   return NextResponse.json(
@@ -275,16 +312,17 @@ export async function POST(request: NextRequest) {
   );
 }
 
+/**
+ * - Estágio ACTIVE: abre um novo pedido de aditivo com o arquivo enviado.
+ * - Estágio PENDING/REJECTED: adiciona uma nova versão ao termo em análise,
+ *   preservando as versões anteriores.
+ */
 export async function PATCH(request: NextRequest) {
   const auth = await requireStudentSession(request);
   if (auth instanceof Response) return auth;
   const { session } = auth;
 
-  const internship = await db.internship.findFirst({
-    where: { userId: session.sub },
-    orderBy: { createdAt: "desc" },
-    include: { submissions: { orderBy: { createdAt: "desc" } } },
-  });
+  const internship = await findStudentInternship(session.sub);
 
   if (!internship) {
     return NextResponse.json(
@@ -303,23 +341,37 @@ export async function PATCH(request: NextRequest) {
     );
   }
 
-  const form = await request.formData();
-  const validationResult = validateFormData(form, internshipFormDataSchema);
-  if (!validationResult.success) {
-    return NextResponse.json(
-      { error: validationResult.error, issues: validationResult.issues },
-      { status: 422 },
-    );
-  }
+  const file = await parseSubmissionFile(request);
+  if (file instanceof Response) return file;
 
-  const { file, company, supervisor, start, end } = validationResult.data;
   const drive = await getDriveClient();
+  const folderName = getSessionFolderName(session);
 
   if (internship.status === "ACTIVE") {
-    const { fileUrl, fileId } = await uploadInternshipFile(
+    // Art. 4º I: aditivo só entre 4 e 2 semanas antes do término.
+    if (!isWithinExtensionWindow(internship.end)) {
+      return NextResponse.json(
+        {
+          error: internship.end
+            ? getExtensionWindowMessage(internship.end)
+            : "O estágio não possui data de término definida.",
+        },
+        { status: 409 },
+      );
+    }
+
+    const fileName = buildSubmissionFileName({
+      kind: "EXTENSION",
+      extensionNumber: await getExtensionNumber(internship.id),
+      version: 1,
+      stage: "STUDENT_SUBMITTED",
+      originalName: file.name,
+    });
+    const { fileUrl, fileId } = await uploadToInternshipFolder(
       drive,
-      session,
+      folderName,
       file,
+      fileName,
     );
 
     const updated = await db.$transaction(async (tx) => {
@@ -327,20 +379,25 @@ export async function PATCH(request: NextRequest) {
         data: {
           internshipId: internship.id,
           kind: "EXTENSION",
-          company,
-          supervisor,
-          start,
-          end,
           fileUrl,
           fileId,
           status: "PENDING",
+          files: {
+            create: {
+              version: 1,
+              stage: "STUDENT_SUBMITTED",
+              fileName,
+              fileUrl,
+              fileId,
+            },
+          },
         } satisfies Prisma.InternshipSubmissionUncheckedCreateInput,
       });
 
       return tx.internship.update({
         where: { id: internship.id },
         data: { status: "PENDING", feedback: null },
-        include: { submissions: true },
+        include: internshipPayloadInclude,
       });
     });
 
@@ -350,71 +407,65 @@ export async function PATCH(request: NextRequest) {
     );
   }
 
-  // status is PENDING or REJECTED: update the INITIAL submission in place.
-  const initialSubmission = internship.submissions.find(
-    (submission) => submission.kind === "INITIAL",
-  );
+  // PENDING ou REJECTED: a submissão em aberto é a mais recente ainda não
+  // aprovada (termo inicial ou aditivo).
+  const openSubmission = [...internship.submissions]
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+    .find((submission) => submission.status !== "APPROVED");
 
-  if (!initialSubmission) {
+  if (!openSubmission) {
     console.error(
-      `[Internship] Submissão INITIAL não encontrada para o estágio ${internship.id}.`,
+      `[Internship] Nenhuma submissão em aberto para o estágio ${internship.id}.`,
     );
     return NextResponse.json(
-      { error: "Não foi possível localizar a submissão original." },
+      { error: "Não foi possível localizar a submissão em análise." },
       { status: 500 },
     );
   }
 
-  const oldDriveFileId =
-    initialSubmission.fileId ||
-    getDriveFileIdFromUrl(initialSubmission.fileUrl);
-
-  if (oldDriveFileId) {
-    try {
-      await removeFileFromDrive(drive, oldDriveFileId);
-    } catch (error) {
-      return NextResponse.json(
-        {
-          error: `Não foi possível remover o arquivo anterior do Google Drive: ${getErrorMessage(error)}`,
-        },
-        { status: 500 },
-      );
-    }
-  }
-
-  const { fileUrl, fileId } = await uploadInternshipFile(
+  const version = await getNextSubmissionFileVersion(openSubmission.id);
+  const fileName = buildSubmissionFileName({
+    kind: openSubmission.kind,
+    extensionNumber:
+      openSubmission.kind === "EXTENSION"
+        ? await getExtensionNumber(internship.id, openSubmission.createdAt)
+        : undefined,
+    version,
+    stage: "STUDENT_SUBMITTED",
+    originalName: file.name,
+  });
+  const { fileUrl, fileId } = await uploadToInternshipFolder(
     drive,
-    session,
+    folderName,
     file,
+    fileName,
   );
 
   const updated = await db.$transaction(async (tx) => {
     await tx.internshipSubmission.update({
-      where: { id: initialSubmission.id },
+      where: { id: openSubmission.id },
       data: {
-        company,
-        supervisor,
-        start,
-        end,
         fileUrl,
         fileId,
         status: "PENDING",
         feedback: null,
         reviewedAt: null,
+        files: {
+          create: {
+            version,
+            stage: "STUDENT_SUBMITTED",
+            fileName,
+            fileUrl,
+            fileId,
+          },
+        },
       },
     });
 
     return tx.internship.update({
       where: { id: internship.id },
-      data: {
-        company,
-        supervisor,
-        start,
-        end,
-        status: "PENDING",
-        feedback: null,
-      },
-      include: { submissions: true },
+      data: { status: "PENDING", feedback: null },
+      include: internshipPayloadInclude,
     });
   });
 

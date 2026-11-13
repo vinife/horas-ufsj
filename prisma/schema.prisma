@@ -76,6 +76,11 @@ enum InternshipSubmissionKind {
   EXTENSION
 }
 
+enum InternshipFileStage {
+  STUDENT_SUBMITTED
+  ADMIN_SIGNED
+}
+
 enum InternshipDocumentKind {
   PARTIAL_REPORT
   COMPLETION_TERM
@@ -105,6 +110,11 @@ model User {
   canManageExtensao     Boolean @default(false)
   canManageEstagio      Boolean @default(false)
   canManageUsers        Boolean @default(false) // Pode gerir aprovações/permissões de usuários
+
+  // --- NOVIDADES DO ALUNO: última vez que o aluno abriu cada aba ---
+  studentSeenComplementarAt DateTime @default(now())
+  studentSeenExtensaoAt     DateTime @default(now())
+  studentSeenEstagioAt      DateTime @default(now())
 
   // Relacionamento: Um aluno tem vários certificados
   certificados      Certificate[]
@@ -158,11 +168,14 @@ model Internship {
   userId     String
   user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   status     InternshipStatus @default(PENDING)
-  company    String
-  supervisor String
-  start      DateTime
-  end        DateTime
+  // Preenchidos pela coordenação ao aprovar o termo (nulos enquanto pendente)
+  company    String?
+  supervisor String?
+  start      DateTime?
+  end        DateTime?
   feedback   String?
+  // Quando a coordenação concluiu ou encerrou o estágio
+  finalizedAt DateTime?
   createdAt  DateTime         @default(now())
   updatedAt  DateTime         @updatedAt
 
@@ -176,16 +189,36 @@ model InternshipSubmission {
   internshipId String
   internship   Internship               @relation(fields: [internshipId], references: [id], onDelete: Cascade)
   kind         InternshipSubmissionKind @default(INITIAL)
-  company      String
-  supervisor   String
-  start        DateTime
-  end          DateTime
+  // Dados preenchidos pela coordenação na aprovação
+  company      String?
+  supervisor   String?
+  start        DateTime?
+  end          DateTime?
+  // Arquivo vigente: última versão enviada pelo aluno ou, após aprovação,
+  // a versão final assinada pela coordenação
   fileUrl      String
   fileId       String
   status       Status                   @default(PENDING)
   feedback     String?
   createdAt    DateTime                 @default(now())
   reviewedAt   DateTime?
+
+  files InternshipSubmissionFile[]
+}
+
+// Histórico de todas as versões do arquivo de uma submissão de estágio
+model InternshipSubmissionFile {
+  id           String               @id @default(cuid())
+  submissionId String
+  submission   InternshipSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  version      Int
+  stage        InternshipFileStage
+  fileName     String
+  fileUrl      String
+  fileId       String
+  createdAt    DateTime             @default(now())
+
+  @@unique([submissionId, version])
 }
 
 model InternshipDocument {

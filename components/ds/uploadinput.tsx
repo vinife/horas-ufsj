@@ -104,9 +104,18 @@ export function UploadInput({
     [fileStatuses],
   )
 
+  // Keep the latest onChange in a ref so callers can pass inline callbacks:
+  // depending on `onChange` directly re-fires this effect on every parent
+  // render, and a parent that sets non-referentially-equal state from it
+  // (e.g. `setState(prev => ({ ...prev, file }))`) loops forever.
+  const onChangeRef = React.useRef(onChange)
   React.useEffect(() => {
-    onChange?.(files)
-  }, [files, onChange])
+    onChangeRef.current = onChange
+  }, [onChange])
+
+  React.useEffect(() => {
+    onChangeRef.current?.(files)
+  }, [files])
 
   React.useEffect(() => {
     const activeSuccessIds = new Set(

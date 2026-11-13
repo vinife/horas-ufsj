@@ -1,6 +1,11 @@
 import { db } from "@/lib/db";
 import { enqueueEmail } from "@/lib/email/queue";
 import { studentStatusUpdateEmail } from "@/lib/email/templates";
+import {
+  getCertificateChecklist,
+  isCertificateReady,
+  type InternshipRuleDocumentKind,
+} from "@/lib/internship/rules";
 import { setInternshipHoursSchema } from "@/lib/schemas/internship-document.schema";
 import {
   validateJsonRequest,
@@ -10,6 +15,7 @@ import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import {
+  adminInternshipInclude,
   requireInternshipAdmin,
   resolveInternshipHoursFile,
   toAdminInternshipRow,
@@ -18,6 +24,13 @@ import {
 const routeParamsSchema = z.object({
   id: z.string().trim().min(1),
 });
+
+const CHECKLIST_LABELS: Record<InternshipRuleDocumentKind, string> = {
+  PARTIAL_REPORT: "Relatórios parciais",
+  COMPLETION_TERM: "Termo de Realização do Estágio",
+  FINAL_REPORT: "Relatório final",
+  TERMINATION_TERM: "Termo de Rescisão",
+};
 
 export async function PATCH(
   request: NextRequest,
@@ -35,7 +48,16 @@ export async function PATCH(
 
   const internship = await db.internship.findUnique({
     where: { id: validatedParams.id },
-    select: { id: true, userId: true, company: true, status: true },
+    select: {
+      id: true,
+      userId: true,
+      company: true,
+      status: true,
+      start: true,
+      end: true,
+      finalizedAt: true,
+      documents: { select: { kind: true, status: true } },
+    },
   });
 
   if (!internship) {
@@ -50,6 +72,23 @@ export async function PATCH(
       {
         error:
           "Apenas estágios concluídos ou encerrados podem ter horas definidas.",
+      },
+      { status: 409 },
+    );
+  }
+
+  // Art. 5º II: o certificado só é emitido após a aprovação dos relatórios.
+  if (!isCertificateReady(internship)) {
+    const missing = getCertificateChecklist(internship)
+      .filter((item) => item.approved < item.required)
+      .map((item) =>
+        item.required > 1
+          ? `${CHECKLIST_LABELS[item.kind]} (${item.approved}/${item.required})`
+          : CHECKLIST_LABELS[item.kind],
+      );
+    return NextResponse.json(
+      {
+        error: `Para definir as horas, aprove antes: ${missing.join(", ")}.`,
       },
       { status: 409 },
     );
@@ -80,7 +119,7 @@ export async function PATCH(
     create: {
       userId: internship.userId,
       internshipId: internship.id,
-      title: `Horas de estágio — ${internship.company}`,
+      title: `Horas de estágio — ${internship.company ?? "empresa não informada"}`,
       certificatetype: "COMPLEMENTAR",
       status: "APPROVED",
       hours: body.hours,
@@ -92,12 +131,7 @@ export async function PATCH(
 
   const updated = await db.internship.findUnique({
     where: { id: internship.id },
-    include: {
-      user: { select: { name: true, email: true } },
-      submissions: true,
-      documents: true,
-      certificate: true,
-    },
+    include: adminInternshipInclude,
   });
 
   if (!updated) {
