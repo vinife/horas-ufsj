@@ -1,0 +1,328 @@
+%% abtex2-modelo-trabalho-academico.tex, v-1.7.1 laurocesar
+%% Copyright 2012-2013 by abnTeX2 group at http://abntex2.googlecode.com/ 
+%%
+%% This work may be distributed and/or modified under the
+%% conditions of the LaTeX Project Public License, either version 1.3
+%% of this license or (at your option) any later version.
+%% The latest version of this license is in
+%%   http://www.latex-project.org/lppl.txt
+%% and version 1.3 or later is part of all distributions of LaTeX
+%% version 2005/12/01 or later.
+%%
+%% This work has the LPPL maintenance status `maintained'.
+%% 
+%% The Current Maintainer of this work is the abnTeX2 team, led
+%% by Lauro César Araujo. Further information are available on 
+%% http://abntex2.googlecode.com/
+%%
+%% This work consists of the files abntex2-modelo-trabalho-academico.tex,
+%% abntex2-modelo-include-comandos and abntex2-modelo-references.bib
+%%
+
+% ------------------------------------------------------------------------
+% ------------------------------------------------------------------------
+% abnTeX2: Modelo de Trabalho Academico (tese de doutorado, dissertacao de
+% mestrado e trabalhos monograficos em geral) em conformidade com 
+% ABNT NBR 14724:2011: Informacao e documentacao - Trabalhos academicos -
+% Apresentacao
+% ------------------------------------------------------------------------
+% ------------------------------------------------------------------------
+%
+% ------------------------------------------------------------------------
+% ------------------------------------------------------------------------
+% ufsj-abnTeX2: Modelo de Trabalho Academico do Departamento de Ciência
+% da Computação da UFSJ
+% Derivado da classe ABNTex, em conformidade com ABNT NBR 14724:2011
+% Informacao e documentacao - Trabalhos academicos - Apresentacao
+% ------------------------------------------------------------------------
+% ------------------------------------------------------------------------
+
+
+\documentclass[
+	% -- opções da classe memoir --
+	12pt,				% tamanho da fonte
+	openright,			% capítulos começam em pág ímpar (insere página vazia caso preciso)
+	oneside,			% para impressão em verso e anverso. Oposto a oneside
+	a4paper,			% tamanho do papel. 
+	% -- opções da classe abntex2 --
+	%chapter=TITLE,		% títulos de capítulos convertidos em letras maiúsculas
+	%section=TITLE,		% títulos de seções convertidos em letras maiúsculas
+	%subsection=TITLE,	% títulos de subseções convertidos em letras maiúsculas
+	%subsubsection=TITLE,% títulos de subsubseções convertidos em letras maiúsculas
+	% -- opções do pacote babel --
+	english,			% idioma adicional para hifenização
+	brazil,				% o último idioma é o principal do documento
+	]{ufsj-abntex2}
+
+
+% ---
+% PACOTES
+% ---
+
+% ---
+% Pacotes fundamentais 
+% ---
+\usepackage{cmap}				% Mapear caracteres especiais no PDF
+\usepackage{lmodern}			% Usa a fonte Latin Modern			
+\usepackage[T1]{fontenc}		% Selecao de codigos de fonte.
+\usepackage[utf8]{inputenc}		% Codificacao do documento (conversão automática dos acentos)
+\usepackage{lastpage}			% Usado pela Ficha catalográfica
+\usepackage{indentfirst}		% Indenta o primeiro parágrafo de cada seção.
+\usepackage{color}				% Controle das cores
+\usepackage{graphicx}			% Inclusão de gráficos
+% ---
+\usepackage[section]{placeins}		
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric}
+
+% ---
+% Pacotes de citações
+% ---
+\usepackage[brazilian,hyperpageref]{backref}	 % Paginas com as citações na bibl
+\usepackage[num]{abntex2cite}	% Citações padrão ABNT
+\DeclareRobustCommand{\citeonline}[2][]{%
+  \citeauthoronline{#2}~\ifx\relax#1\relax\cite{#2}\else\cite[#1]{#2}\fi}
+% --- 
+% CONFIGURAÇÕES DE PACOTES
+% --- 
+
+% ---
+% Configurações do pacote backref
+% Usado sem a opção hyperpageref de backref
+\renewcommand{\backrefpagesname}{Citado na(s) página(s):~}
+% Texto padrão antes do número das páginas
+\renewcommand{\backref}{}
+% Define os textos da citação
+\renewcommand*{\backrefalt}[4]{
+	\ifcase #1 %
+		Nenhuma citação no texto.%
+	\or
+		Citado na página #2.%
+	\else
+		Citado #1 vezes nas páginas #2.%
+	\fi}%
+% ---
+
+
+% ---------------------------------------------------------------------------------------------
+% ---------------------------------------------Informações de dados para CAPA e FOLHA DE ROSTO-
+% ---------------------------------------------------------------------------------------------
+\titulo{Horas UFSJ: \\
+Sistema web para gestão de atividades complementares, extensão e estágio com apoio de inteligência artificial}
+\autor{Vinicio Fernandes dos Santos Junior}
+\local{São João del-Rei}
+\data{\the\year}
+\orientador{Alvaro Rodrigues Pereira Junior}
+%\coorientador{Nome do Co-orientador} % se não existir, comente essa linha
+\instituicao{%
+  Universidade Federal de São João del-Rei -- UFSJ
+  \par
+  Bacharelado em Ciência da Computação}
+\tipotrabalho{Trabalho de Conclusão de Curso (Graduação)}
+% O preambulo deve conter o tipo do trabalho, o objetivo, 
+% o nome da instituição e a área de concentração 
+\preambulo{Trabalho de Conclusão de Curso apresentado como requisito parcial para a obtenção do grau de Bacharel em Ciência da Computação pela Universidade Federal de São João del-Rei.}
+% ---
+
+
+% ---
+% Configurações de aparência do PDF final
+
+% alterando o aspecto da cor azul
+\definecolor{blue}{RGB}{41,5,195}
+
+% informações do PDF
+\makeatletter
+\hypersetup{
+     	%pagebackref=true,
+		pdftitle={\@title}, 
+		pdfauthor={\@author},
+    	pdfsubject={\imprimirpreambulo},
+	    pdfcreator={LaTeX with abnTeX2},
+		pdfkeywords={UFSJ}{DCOMP}{ufsj-abntex2}{trabalho acadêmico}, 
+		colorlinks=true,       		% false: boxed links; true: colored links
+    	linkcolor=blue,          	% color of internal links
+    	citecolor=blue,        		% color of links to bibliography
+    	filecolor=magenta,      		% color of file links
+		urlcolor=blue,
+		bookmarksdepth=4
+}
+\makeatother
+% --- 
+
+% --- 
+% Espaçamentos entre linhas e parágrafos 
+% --- 
+% O tamanho do parágrafo é dado por:
+\setlength{\parindent}{1.3cm}
+% Controle do espaçamento entre um parágrafo e outro:
+\setlength{\parskip}{0.2cm}  % tente também \onelineskip
+
+% ---
+% compila o indice
+% ---
+\newfloat[chapter]{quadro}{loq}{Quadro}
+\newlistof{listofquadros}{loq}{Lista de quadros}
+\newlistentry{quadro}{loq}{0}
+\renewcommand{\cftquadroname}{Quadro\space}
+\renewcommand*{\cftquadroaftersnum}{\hfill--\hfill}
+\providecommand*{\quadroautorefname}{Quadro}
+\makeindex
+
+% -----------------------------------------------------------------------------------
+% -----------------------------------------------------------------------------------
+% -----------------------------------------------------------------------------------
+% ---------------------------------------------------------------Início do documento-
+% -----------------------------------------------------------------------------------
+% -----------------------------------------------------------------------------------
+% -----------------------------------------------------------------------------------
+\begin{document}
+
+% Retira espaço extra obsoleto entre as frases.
+\frenchspacing 
+
+% -----------------------------------------------------------------------------------
+% ------------------------------------------------------------ELEMENTOS PRÉ-TEXTUAIS-
+% -------------------------------------------Altere o arquivo 00_pretextual.tex para-
+% ---------------folha de aprovação, dedicatória, agradecimento e epígrafe e resumos-
+% -----------------------------------------------------------------------------------
+\pretextual
+
+% ---------------------------------------------------------------------------------------------
+% ----------------------------------------------------------------------------------------Capa-
+% ---------------------------------------------------------------------------------------------
+\imprimircapa
+% ---
+
+% ---------------------------------------------------------------------------------------------
+% ------------------------------------------------------------------------------Folha de rosto-
+% ---------------------------------------------------------------------------------------------
+\imprimirfolhaderosto
+
+% ---------------------------------------------------------------------------------------------
+% --------------------------------------------------------------------------Folha de aprovação-
+% -------------------------------------------------------Dedicatória, Agradecimento e Epígrafe-
+% --------------------------------------------------------------Resumos, em português e inglês-
+% ---------------------------------------------------------------------------------------------
+\include{00_pretextual}
+
+% ---------------------------------------------------------------------------------------------
+% --------------------------------------------------------------------inserir lista de figuras-
+% --------------------------------------------se não houver nenhuma figura, comente esta seção-
+% ---------------------------------------------------------------------------------------------
+\pdfbookmark[0]{\listfigurename}{lof}
+\listoffigures*
+\cleardoublepage
+% ---
+
+% ---------------------------------------------------------------------------------------------
+% --------------------------------------------------------------------inserir lista de tabelas-
+% --------------------------------------------se não houver nenhuma tabela, comente esta seção-
+% ---------------------------------------------------------------------------------------------
+\pdfbookmark[0]{\listtablename}{lot}
+\listoftables*
+\cleardoublepage
+\pdfbookmark[0]{Lista de quadros}{loq}
+\listofquadros*
+\cleardoublepage
+% ---
+
+% ---------------------------------------------------------------------------------------------
+% ------------------------------------------------------inserir lista de abreviaturas e siglas-
+% ---------------------------------------------se não houver nenhuma sigla, comente esta seção-
+% ---------------------------------------------------------------------------------------------
+% \begin{siglas}
+%   \item[Fig.] Area of the $i^{th}$ component
+%   \item[456] Isto é um número
+%   \item[123] Isto é outro número
+%   \item[lauro cesar] este é o meu nome
+% \end{siglas}
+% ---
+
+% ---------------------------------------------------------------------------------------------
+% -------------------------------------------------------------------inserir lista de símbolos-
+% --------------------------------------------------se não houver símbolos, comente esta seção-
+% ---------------------------------------------------------------------------------------------
+% \begin{simbolos}
+%   \item[$ \Gamma $] Letra grega Gama
+%   \item[$ \Lambda $] Lambda
+%   \item[$ \zeta $] Letra grega minúscula zeta
+%   \item[$ \in $] Pertence
+% \end{simbolos}
+% ---
+
+% ---------------------------------------------------------------------------------------------
+% -------------------------------------------------------------------------------------Sumário-
+% ---------------------------------------------------------------------------------------------
+\pdfbookmark[0]{\contentsname}{toc}
+\tableofcontents*
+\cleardoublepage
+% ---
+
+
+% ---------------------------------------------------------------------------------------------
+% ---------------------------------------------------------------------------------------------
+% --------------------------------------------------------------------------ELEMENTOS TEXTUAIS-
+% --------------------------Como exemplo, foram inseridos dois capítulos em arquivos separados-
+% -------------------------Com o \include, pode-se inserir quantos capítulos forem necessários-
+% -----------------------------------Arquivos separados auxiliam na organização final do texto-
+% ---------------------------------------------------------------------------------------------
+% ---------------------------------------------------------------------------------------------
+\textual
+
+%Capítulo 01 - Introdução
+\include{01_introducao}
+
+% Aqui entram os capítulos relacionados à metodologia da pesquisa a ser realizada
+\include{02_pesquisa}
+
+\include{03_trabalhos}
+
+\include{04_analise}
+
+\include{05_metodologia}
+
+\include{06_requisitos}
+
+\include{07_arquitetura}
+
+% \include{08_testes}
+
+% \include{09_conclusao}
+
+% ---
+% Finaliza a parte no bookmark do PDF, para que se inicie o bookmark na raiz
+% ---
+\bookmarksetup{startatroot}% 
+% ---
+
+% ---------------------------------------------------------------------------------------------
+% ---------------------------------------------------------------------------------------------
+% ----------------------------------------------------------------------ELEMENTOS PÓS-TEXTUAIS-
+% ---------------------------------------------------------------------------------------------
+% ---------------------------------------------------------------------------------------------
+\postextual
+
+% ----------------------------------------------------------
+% Referências bibliográficas
+% ----------------------------------------------------------
+\bibliographystyle{abnt-num}
+\bibliography{referencias}
+
+% ---------------------------------------------------------------------------------------------
+% ------------------------------------------------------Apêndices - Caso não existam, comentar-
+% ---------------------------------------------------------------------------------------------
+% \include{99_apendices}
+
+% ---------------------------------------------------------------------------------------------
+% ---------------------------------------------------------Anexos - Caso não existam, comentar-
+% ---------------------------------------------------------------------------------------------
+% \include{99_anexos}
+
+%---------------------------------------------------------------------
+% INDICE REMISSIVO
+%---------------------------------------------------------------------
+%\printindex
+
+\end{document}
+

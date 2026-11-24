@@ -1,0 +1,59 @@
+---
+title: Casos de Uso — Horas Complementares
+config:
+  theme: default
+---
+flowchart LR
+    Aluno["👤 Aluno"]
+    Adm["👤 Admin. Complementares<br/>(canManageComplementar)"]
+    IA["«sistema»<br/>Worker IA<br/>(Python)"]
+    Drive["«sistema»<br/>Google Drive"]
+    Mail["«sistema»<br/>Serviço de E-mail"]
+
+    subgraph Sistema["Sistema horas-ufsj — Complementares"]
+        UC1(["Enviar certificado<br/>complementar"])
+        UC1a(["Informar tipo de atividade<br/>e carga horária"])
+        UC_Store(["Armazenar arquivo"])
+        UC_IA(["Triar certificado<br/>por IA"])
+        UC2(["Consultar certificados<br/>e status"])
+        UC3(["Excluir certificado<br/>pendente"])
+        UC4(["Consultar total de horas<br/>(com tetos por tipo)"])
+
+        UC5(["Listar alunos com<br/>certificados (filtro de status)"])
+        UC6(["Visualizar certificado"])
+        UC6a(["Ver sugestão da IA"])
+        UC7(["Aprovar / Rejeitar<br/>certificado"])
+        UC7a(["Registrar feedback<br/>(motivo da rejeição)"])
+        UC8(["Notificar aluno<br/>por e-mail"])
+        UC9(["Notificar marcos<br/>de horas (270h)"])
+    end
+
+    Aluno --> UC1
+    Aluno --> UC2
+    Aluno --> UC3
+    Aluno --> UC4
+
+    UC1 -.->|"«include»"| UC1a
+    UC1 -.->|"«include»"| UC_Store
+    UC1 -.->|"«include»"| UC_IA
+    UC_Store --> Drive
+    UC_IA --> IA
+    UC3 -.->|"«include»"| UC_Store
+
+    Adm --> UC5
+    Adm --> UC6
+    Adm --> UC7
+    UC6a -.->|"«extend»"| UC6
+    UC7 -.->|"«include»"| UC6
+    UC7a -.->|"«extend»<br/>[rejeição]"| UC7
+    UC7 -.->|"«include»"| UC8
+    UC9 -.->|"«extend»<br/>[marco atingido]"| UC7
+    UC8 --> Mail
+    UC9 --> Mail
+
+    classDef actor fill:#fff,stroke:#333,color:#000
+    classDef system fill:#eef,stroke:#557,stroke-dasharray:4 2,color:#000
+    classDef uc fill:#fefece,stroke:#a80036,color:#000
+    class Aluno,Adm actor
+    class IA,Drive,Mail system
+    class UC1,UC1a,UC_Store,UC_IA,UC2,UC3,UC4,UC5,UC6,UC6a,UC7,UC7a,UC8,UC9 uc

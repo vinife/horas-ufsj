@@ -29,3 +29,6 @@ export const pageSizeSchema = z.preprocess(
   parseNumberLike,
   z.number().int().min(1).max(100).default(10),
 );
+
+/** Identificador de registro recebido do cliente (ids de rota/ação). */
+export const idSchema = trimmedString.min(1);

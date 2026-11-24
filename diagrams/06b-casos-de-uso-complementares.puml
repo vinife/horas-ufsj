@@ -1,0 +1,54 @@
+@startuml 06b-casos-de-uso-complementares
+title Casos de Uso — Horas Complementares
+
+left to right direction
+skinparam backgroundColor #FFFFFF
+
+actor Aluno
+actor "Admin. Complementares\n(canManageComplementar)" as Adm
+actor "Worker IA\n(Python)" as IA <<sistema>>
+actor "Google Drive" as Drive <<sistema>>
+actor "Serviço de E-mail" as Mail <<sistema>>
+
+rectangle "Sistema horas-ufsj — Complementares" {
+  usecase "Enviar certificado\ncomplementar" as UC1
+  usecase "Informar tipo de atividade\ne carga horária" as UC1a
+  usecase "Armazenar arquivo" as UC_Store
+  usecase "Triar certificado\npor IA" as UC_IA
+  usecase "Consultar certificados\ne status" as UC2
+  usecase "Excluir certificado\npendente" as UC3
+  usecase "Consultar total de horas\n(com tetos por tipo)" as UC4
+
+  usecase "Listar alunos com\ncertificados (filtro de status)" as UC5
+  usecase "Visualizar certificado" as UC6
+  usecase "Ver sugestão da IA" as UC6a
+  usecase "Aprovar / Rejeitar\ncertificado" as UC7
+  usecase "Registrar feedback\n(motivo da rejeição)" as UC7a
+  usecase "Notificar aluno\npor e-mail" as UC8
+  usecase "Notificar marcos\nde horas (270h)" as UC9
+}
+
+Aluno --> UC1
+Aluno --> UC2
+Aluno --> UC3
+Aluno --> UC4
+
+UC1 ..> UC1a : <<include>>
+UC1 ..> UC_Store : <<include>>
+UC1 ..> UC_IA : <<include>>
+UC_Store --> Drive
+UC_IA --> IA
+UC3 ..> UC_Store : <<include>>
+
+Adm --> UC5
+Adm --> UC6
+Adm --> UC7
+UC6a .up.> UC6 : <<extend>>
+UC7 ..> UC6 : <<include>>
+UC7a .up.> UC7 : <<extend>>\n[rejeição]
+UC7 ..> UC8 : <<include>>
+UC9 .up.> UC7 : <<extend>>\n[marco atingido]
+UC8 --> Mail
+UC9 --> Mail
+
+@enduml

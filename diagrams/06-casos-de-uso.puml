@@ -1,43 +1,74 @@
 @startuml 06-casos-de-uso
-title Casos de Uso
+title Casos de Uso — Visão Geral
 
 left to right direction
+skinparam backgroundColor #FFFFFF
+skinparam packageStyle rectangle
 
 actor Aluno
-actor Administrador
+actor "Admin. Complementares\n(canManageComplementar)" as AdmComp
+actor "Admin. Extensão\n(canManageExtensao)" as AdmExt
+actor "Admin. Estágio\n(canManageEstagio)" as AdmEst
+actor "Admin. Usuários\n(canManageUsers)" as AdmUsr
+
+
+
+actor "Provedor de Identidade\n(CAS UFSJ / Google)" as IdP <<sistema>>
+actor "Worker IA\n(Python)" as IA <<sistema>>
+actor "Google Drive" as Drive <<sistema>>
+actor "Serviço de E-mail\n(Gmail)" as Mail <<sistema>>
 
 rectangle "Sistema horas-ufsj" {
-  usecase "Autenticar-se" as UC0
-  usecase "Enviar certificado\n(extensão/complementar)" as UC1
-  usecase "Acompanhar status\nde solicitações" as UC2
-  usecase "Enviar submissão\nde estágio (inicial)" as UC3
-  usecase "Solicitar prorrogação\nde estágio" as UC4
-  usecase "Receber notificações" as UC5
+  usecase "Autenticar-se" as UC_Auth
+  usecase "Consultar notificações" as UC_Notif
 
-  usecase "Revisar certificado\n(ver sugestão da IA)" as UC6
-  usecase "Aprovar/Rejeitar\ncertificado" as UC7
-  usecase "Revisar submissão\nde estágio" as UC8
-  usecase "Aprovar/Rejeitar\nestágio" as UC9
-  usecase "Gerenciar usuários\ne permissões" as UC10
-  usecase "Configurar limites\nde horas" as UC11
+  package "Horas Complementares" {
+    usecase "Gerenciar certificados\ncomplementares" as UC_Comp
+    usecase "Avaliar certificados\ncomplementares" as UC_CompRev
+  }
+  package "Extensão" {
+    usecase "Gerenciar projetos\nde extensão" as UC_Ext
+    usecase "Avaliar projetos e\ncertificados de extensão" as UC_ExtRev
+  }
+  package "Estágio" {
+    usecase "Gerenciar estágio" as UC_Est
+    usecase "Avaliar e acompanhar\nestágios" as UC_EstRev
+  }
+  package "Administração" {
+    usecase "Gerenciar usuários\ne permissões" as UC_Users
+  }
+  usecase "Notificar marcos\nde horas" as UC_Marcos
+  usecase "Armazenar arquivos" as UC_Store
+  usecase "Triar certificado\npor IA" as UC_IA
 }
 
-Aluno --> UC0
-Aluno --> UC1
-Aluno --> UC2
-Aluno --> UC3
-Aluno --> UC4
-Aluno --> UC5
+Aluno --> UC_Auth
+Aluno --> UC_Notif
+Aluno --> UC_Comp
+Aluno --> UC_Ext
+Aluno --> UC_Est
 
-Administrador --> UC0
-Administrador --> UC6
-Administrador --> UC7
-Administrador --> UC8
-Administrador --> UC9
-Administrador --> UC10
-Administrador --> UC11
+AdmComp --> UC_Auth
+AdmComp --> UC_CompRev
+AdmExt --> UC_Auth
+AdmExt --> UC_ExtRev
+AdmEst --> UC_Auth
+AdmEst --> UC_EstRev
+AdmUsr --> UC_Auth
+AdmUsr --> UC_Users
 
-UC1 ..> UC0 : <<include>>
-UC7 ..> UC6 : <<extend>>
+UC_Notif -[hidden]-> UC_Auth
+UC_Auth --> IdP
+UC_Comp ..> UC_IA : <<include>>
+UC_Comp ..> UC_Store : <<include>>
+UC_Ext ..> UC_Store : <<include>>
+UC_Est ..> UC_Store : <<include>>
+UC_IA --> IA
+UC_Store --> Drive
+UC_Marcos --> Mail
+
+UC_CompRev <.. UC_Marcos : <<extend>>
+UC_ExtRev <.. UC_Marcos : <<extend>>
+UC_EstRev <.. UC_Marcos : <<extend>>
 
 @enduml

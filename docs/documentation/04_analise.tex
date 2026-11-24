@@ -1,0 +1,190 @@
+% ---
+% Capitulo de analise do contexto e do processo atual
+% ---
+\chapter{Análise do Contexto e do Processo Atual}
+\label{cap:analise-contexto}
+
+Este capítulo descreve o levantamento realizado para compreender o processo de análise das solicitações no curso e apresenta seus resultados: os atores envolvidos, as regras de cada modalidade, o processo atualmente adotado, os problemas identificados e o processo proposto com o uso do sistema.
+
+\section{Levantamento das informações}
+\label{sec:levantamento}
+
+Entre as técnicas de elicitação apresentadas na \autoref{subsec:tecnicas-elicitacao}, foram utilizadas a análise documental e o contato direto com os responsáveis pelos processos.
+
+A análise documental abrangeu as instruções normativas do curso de Ciência da Computação da UFSJ, disponíveis na página de documentos do curso no SIGAA \cite{ufsj_documentos_ccomp}, que definem as regras, os fluxos e os critérios de cada modalidade, conforme o \autoref{quadro:instrucoes-normativas}. Esses documentos mostram também que, nas três modalidades, os documentos são enviados por e-mail a endereços específicos.
+
+\begin{quadro}[htb]
+\caption{Instruções normativas analisadas na elicitação de requisitos}
+\label{quadro:instrucoes-normativas}
+\centering
+\begin{tabular}{|p{3.2cm}|p{2.8cm}|p{8cm}|}
+\hline
+\textbf{Documento} & \textbf{Modalidade} & \textbf{Principais informações extraídas} \\ \hline
+IN nº 01/2024 \cite{ufsj_in01_2024} & Atividades complementares & Carga horária total exigida, tabela de atividades aceitas com limites de horas e documentação comprobatória, envio único após o cumprimento da totalidade das horas e conferência seguida de homologação pela coordenação. \\ \hline
+IN nº 03/2024 \cite{ufsj_in03_2024} & Extensão & Comunicação prévia da participação no projeto, informações obrigatórias do plano de trabalho, conteúdo exigido no certificado e aceitação apenas de documentos assinados eletronicamente. \\ \hline
+IN nº 04/2025 \cite{ufsj_in04_2025} & Estágio & Fluxos de efetivação, renovação e conclusão, prazos de envio de documentos e relatórios, e critérios mínimos, como carga horária semanal, índice de eficiência e duração máxima. \\ \hline
+\end{tabular}
+
+\end{quadro}
+
+Como os documentos não revelam aspectos práticos do processo, como dificuldades dos avaliadores e casos recorrentes, foi realizado contato direto por e-mail com os responsáveis por cada modalidade: o professor Alvaro Rodrigues (atividades complementares), a professora Milene Barbosa (extensão), o professor Daniel Madeira (estágio) e o coordenador do curso, professor Elverton Fazzion. Esse contato permitiu esclarecer a aplicação das normas e validar o entendimento obtido a partir dos documentos, fundamentando a análise apresentada nas seções seguintes.
+
+\section{Atores do processo}
+\label{sec:atores}
+
+No curso de Ciência da Computação da UFSJ, cada modalidade de atividade possui um professor responsável e um endereço de e-mail próprio para o recebimento das solicitações. Os atores envolvidos são:
+
+\begin{itemize}
+  \item \textbf{discentes}, que realizam as atividades e enviam a documentação comprobatória;
+  \item \textbf{coordenador de atividades complementares}, que confere os comprovantes recebidos em \texttt{atvcomp\_ccomp@ufsj.edu.br};
+  \item \textbf{coordenador de extensão}, que acompanha a participação em ações de extensão por meio de \texttt{extensao\_ccomp@ufsj.edu.br};
+  \item \textbf{coordenador de estágio}, função exercida pelo vice-coordenador do curso, que analisa e assina os documentos recebidos em \texttt{estagio\_ccomp@ufsj.edu.br};
+  \item \textbf{coordenação do curso}, responsável pela homologação e pelos casos omissos;
+  \item \textbf{agentes externos}, como coordenadores de projetos de extensão, empresas concedentes de estágio e o Setor de Estágios da universidade.
+\end{itemize}
+
+\section{Regras de cada modalidade}
+\label{sec:regras-modalidades}
+
+\subsection{Atividades complementares}
+
+A Instrução Normativa nº 01/2024 exige o cumprimento de 270 horas de atividades complementares, realizadas após o ingresso no curso \cite{ufsj_in01_2024}. O discente só pode enviar a documentação quando tiver completado a totalidade das horas, dentro do prazo definido pela coordenação a cada semestre, e o registro no sistema acadêmico ocorre após a conferência pelo coordenador de atividades complementares e a homologação pela coordenação do curso. Um anexo da norma define a lista taxativa de atividades aceitas, com a carga horária atribuída a cada uma, os limites por certificado e por categoria e o documento exigido como comprovação. Os cursos livres, por exemplo, contam no máximo 15 horas por certificado e 45 horas no total, enquanto a monitoria conta 90 horas por disciplina por semestre, limitada a 180 horas.
+
+\subsection{Extensão}
+
+A Instrução Normativa nº 03/2024 regulamenta a unidade curricular Formação em Extensão \cite{ufsj_in03_2024}. Antes de iniciar as atividades, o discente deve comunicar sua participação por e-mail, com cópia para o coordenador da ação, informando o título da ação, os dados do coordenador, o plano de trabalho e seus próprios dados. Ao final, o certificado ou declaração, com o nome do discente, o total de horas e o relatório das atividades, deve ser enviado como resposta a esse mesmo e-mail. As horas contabilizadas são as informadas no certificado, e só são aceitos documentos assinados eletronicamente, com possibilidade de verificação da autenticidade das assinaturas.
+
+\subsection{Estágio}
+
+A Instrução Normativa nº 04/2025 define três fluxos para o estágio \cite{ufsj_in04_2025}. Na \textbf{efetivação}, o discente envia o Plano de Atividades e o Termo de Compromisso com pelo menos uma semana de antecedência; a coordenação de estágio pode solicitar ajustes e é a última a assinar, e o estágio só pode começar após todas as assinaturas. Na \textbf{renovação}, o Termo Aditivo deve ser enviado entre quatro e duas semanas antes do término. Na \textbf{conclusão}, o discente entrega relatórios parciais a cada seis meses e, ao final, o relatório final e o Termo de Realização, além do Termo de Rescisão em caso de encerramento antecipado, após o que é emitido o certificado. A norma estabelece ainda critérios mínimos: carga horária semanal de até 20 horas a partir do 3º período e de até 30 horas a partir do 5º, índice de eficiência (IECHP) mínimo de 0,6 e duração máxima de um ano, prorrogável por mais um.
+
+\section{Processo atual}
+\label{sec:processo-atual}
+
+Embora cada modalidade tenha regras próprias, o processo atual segue um padrão comum, representado na \autoref{fig:processo-atual}: o discente envia os documentos por e-mail ao endereço da modalidade; o professor responsável lê cada documento, confere as informações com as regras da norma e, quando necessário, solicita correções na mesma conversa de e-mail; após a aprovação, as horas são registradas no sistema acadêmico ou, no caso do estágio, os documentos são assinados e arquivados.
+
+\begin{figure}[htb]
+\caption{Processo atual de análise das solicitações}
+\label{fig:processo-atual}
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  tarefa/.style={draw, rounded corners=3pt, align=center, minimum width=2.3cm, minimum height=1.2cm, font=\footnotesize, fill=white},
+  inicio/.style={draw, circle, minimum size=0.6cm, fill=white},
+  fim/.style={draw, circle, minimum size=0.6cm, line width=1.6pt, fill=white},
+  decisao/.style={draw, diamond, aspect=1, minimum size=1.1cm, inner sep=0pt, font=\large, fill=white},
+  seta/.style={-{Stealth[length=2mm]}, thick},
+  rot/.style={font=\scriptsize, align=center}
+]
+% raias
+\draw (0,0) rectangle (16,6.6);
+\draw (0,2.2) -- (16,2.2);
+\draw (0,4.4) -- (16,4.4);
+\draw (0.8,0) -- (0.8,6.6);
+\node[rotate=90, font=\footnotesize\bfseries] at (0.4,5.5) {Discente};
+\node[rotate=90, font=\footnotesize\bfseries, align=center] at (0.4,3.3) {Professor\\responsável};
+\node[rotate=90, font=\footnotesize\bfseries, align=center] at (0.4,1.1) {Coordenação\\do curso};
+% elementos
+\node[inicio] (S) at (1.6,5.5) {};
+\node[tarefa] (T1) at (3.5,5.5) {Reúne os\\comprovantes};
+\node[tarefa] (T2) at (6.1,5.5) {Envia e-mail\\à caixa da\\modalidade};
+\node[tarefa] (T5) at (9.4,5.5) {Corrige os\\documentos};
+\node[tarefa] (T3) at (6.1,3.3) {Lê os documentos\\e confere com\\a norma};
+\node[decisao] (G) at (9.4,3.3) {$\times$};
+\node[rot, below=0.05cm of G] {Documentação\\correta?};
+\node[tarefa] (T6) at (12.1,3.3) {Aprova e\\responde ao\\discente};
+\node[tarefa] (T7) at (13.9,1.1) {Homologa e\\registra no\\SIGAA};
+\node[fim] (E) at (15.5,1.1) {};
+% fluxos
+\draw[seta] (S) -- (T1);
+\draw[seta] (T1) -- (T2);
+\draw[seta] (T2) -- node[rot, right, pos=0.78] {e-mail} (T3);
+\draw[seta] (T3) -- (G);
+\draw[seta] (G) -- node[rot, right, pos=0.4] {Não: pede\\correções\\por e-mail} (T5);
+\draw[seta] (T5) -- node[rot, above] {reenvia} (T2);
+\draw[seta] (G) -- node[rot, above] {Sim} (T6);
+\draw[seta] (T6) |- (T7);
+\draw[seta] (T7) -- (E);
+\end{tikzpicture}}
+
+\end{figure}
+
+Todo o acompanhamento ocorre nas caixas de e-mail: o histórico de cada solicitação fica distribuído entre mensagens, e o controle das horas, dos limites por categoria e dos prazos depende da conferência manual feita pelo professor responsável.
+
+\section{Problemas identificados}
+\label{sec:problemas}
+
+A análise das normas e o contato com os responsáveis permitiram identificar os seguintes problemas no processo atual:
+
+\begin{enumerate}
+  \item[\textbf{P1}] \textbf{Leitura manual de documentos heterogêneos}: certificados e termos são emitidos por diferentes instituições e empresas, em formatos variados, e cada informação precisa ser localizada e conferida manualmente;
+  \item[\textbf{P2}] \textbf{Conferência manual de limites e critérios}: a tabela de atividades complementares possui dezenas de combinações de carga horária e limites, e os critérios de estágio envolvem carga horária semanal, período e índice de eficiência;
+  \item[\textbf{P3}] \textbf{Informações dispersas}: o histórico de cada solicitação fica espalhado em conversas de e-mail, sem registro estruturado que permita consultas e relatórios;
+  \item[\textbf{P4}] \textbf{Controle manual de prazos}: prazos como o de renovação do estágio e a entrega semestral de relatórios dependem do acompanhamento individual de cada caso;
+  \item[\textbf{P5}] \textbf{Concentração de demanda}: nas atividades complementares, todos os comprovantes são enviados de uma só vez e dentro de prazos semestrais, o que concentra a análise em poucos períodos;
+  \item[\textbf{P6}] \textbf{Pouca transparência para o discente}: o discente não tem visibilidade sobre o andamento da sua solicitação além das respostas por e-mail.
+\end{enumerate}
+
+
+\section{Processo proposto}
+\label{sec:processo-proposto}
+
+No processo proposto, representado na \autoref{fig:processo-proposto}, as solicitações passam a ser registradas no sistema pelo próprio discente.%
+% [IMPORTACAO-EMAIL-REMOVIDO] versão anterior:
+% as solicitações passam a ser registradas no sistema, seja por envio direto do discente, seja pela importação das mensagens recebidas nas caixas de e-mail de cada modalidade.
+ Nas atividades complementares e na extensão, o módulo de inteligência artificial extrai as informações dos documentos, e o professor responsável analisa a solicitação com os dados já organizados, confirmando ou corrigindo as informações antes de tomar sua decisão. O discente pode acompanhar a situação da solicitação, e o histórico fica registrado no sistema. No estágio, os documentos não são submetidos à IA, pois contêm dados pessoais do discente e de terceiros cujo envio a um serviço externo não se justifica diante da LGPD; o professor os analisa diretamente no sistema.
+
+\begin{figure}[htb]
+\caption{Processo proposto com o uso do sistema}
+\label{fig:processo-proposto}
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  tarefa/.style={draw, rounded corners=3pt, align=center, minimum width=2.3cm, minimum height=1.2cm, font=\footnotesize, fill=white},
+  inicio/.style={draw, circle, minimum size=0.6cm, fill=white},
+  fim/.style={draw, circle, minimum size=0.6cm, line width=1.6pt, fill=white},
+  decisao/.style={draw, diamond, aspect=1, minimum size=1.1cm, inner sep=0pt, font=\large, fill=white},
+  seta/.style={-{Stealth[length=2mm]}, thick},
+  rot/.style={font=\scriptsize, align=center}
+]
+% raias
+\draw (0,0) rectangle (16,8.8);
+\draw (0,2.2) -- (16,2.2);
+\draw (0,4.4) -- (16,4.4);
+\draw (0,6.6) -- (16,6.6);
+\draw (0.8,0) -- (0.8,8.8);
+\node[rotate=90, font=\footnotesize\bfseries] at (0.4,7.7) {Discente};
+\node[rotate=90, font=\footnotesize\bfseries] at (0.4,5.5) {Sistema};
+\node[rotate=90, font=\footnotesize\bfseries, align=center] at (0.4,3.3) {Professor\\responsável};
+\node[rotate=90, font=\footnotesize\bfseries, align=center] at (0.4,1.1) {Coordenação\\do curso};
+% elementos
+\node[inicio] (S) at (1.5,7.7) {};
+\node[tarefa] (T1) at (3.3,7.7) {Reúne os\\comprovantes};
+% [IMPORTACAO-EMAIL-REMOVIDO] original: {Envia pelo\\sistema ou\\por e-mail}
+\node[tarefa] (T2) at (5.9,7.7) {Envia pelo\\sistema};
+\node[tarefa] (T5) at (11.8,7.7) {Corrige e\\reenvia pelo\\sistema};
+% [IMPORTACAO-EMAIL-REMOVIDO] original: {Registra a\\solicitação ou\\importa o e-mail}
+\node[tarefa] (S1) at (5.9,5.5) {Registra a\\solicitação};
+\node[tarefa] (S2) at (9.0,5.5) {Extrai as\\informações\\com IA};
+\node[tarefa] (P1) at (9.0,3.3) {Revisa os dados\\ao lado do\\documento};
+\node[decisao] (G) at (11.8,3.3) {$\times$};
+\node[rot, below=0.05cm of G] {Solicitação\\correta?};
+\node[tarefa] (P2) at (14.0,3.3) {Aprova a\\solicitação};
+\node[tarefa] (C1) at (14.0,1.1) {Homologa e\\registra no\\SIGAA};
+\node[fim] (E) at (15.6,1.1) {};
+% fluxos
+\draw[seta] (S) -- (T1);
+\draw[seta] (T1) -- (T2);
+\draw[seta] (T2) -- (S1);
+\draw[seta] (S1) -- node[rot, above] {fila} (S2);
+\draw[seta] (S2) -- node[rot, left, pos=0.5] {dados\\extraídos} (P1);
+\draw[seta] (P1) -- (G);
+\draw[seta] (G) -- node[rot, right, pos=0.3] {Não: devolve\\com justificativa} (T5);
+\draw[seta] (T5.west) -| (10.45,6.85) -| node[rot, above, pos=0.25] {reenvia} ([xshift=0.8cm]S1.north);
+\draw[seta] (G) -- node[rot, above] {Sim} (P2);
+\draw[seta] (P2) -- (C1);
+\draw[seta] (C1) -- (E);
+\end{tikzpicture}}
+
+\end{figure}
+

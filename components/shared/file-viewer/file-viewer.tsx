@@ -11,7 +11,7 @@ import {
   ZoomOut,
 } from "lucide-react";
 import { Button } from "@/components/ds/button";
-import { FileViewerErrorBoundary } from "@/components/ds/file-viewer-error-boundary";
+import { FileViewerErrorBoundary } from "@/components/shared/file-viewer/file-viewer-error-boundary";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 

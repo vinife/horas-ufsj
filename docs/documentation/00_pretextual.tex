@@ -1,0 +1,124 @@
+% Isto é um exemplo de Folha de aprovação, elemento obrigatório da NBR
+% 14724/2011 (seção 4.2.1.3). Você pode utilizar este modelo até a aprovação
+% do trabalho. Após isso, substitua todo o conteúdo deste arquivo por uma
+% imagem da página assinada pela banca com o comando abaixo:
+%
+% \includepdf{folhadeaprovacao_final.pdf}
+%
+\begin{folhadeaprovacao}
+
+  \begin{center}
+    {\ABNTEXchapterfont\large\imprimirautor}
+
+    \vspace*{\fill}\vspace*{\fill}
+    {\ABNTEXchapterfont\bfseries\Large\imprimirtitulo}
+    \vspace*{\fill}
+    
+    \hspace{.45\textwidth}
+    \begin{minipage}{.5\textwidth}
+        \imprimirpreambulo
+    \end{minipage}%
+    \vspace*{\fill}
+   \end{center}
+    
+   Trabalho aprovado. \imprimirlocal, \today:
+   % Caso prefira fixar a data, basta mudar o comando \today pela data,
+   %   como no exemplo abaixo:
+   %Trabalho aprovado. \imprimirlocal, 7 de setembro de 1822:
+
+   \assinatura{\textbf{\imprimirorientador} \\ Orientador} 
+   \assinatura{\textbf{Professor} \\ Convidado 1}
+   \assinatura{\textbf{Professor} \\ Convidado 2}
+   %\assinatura{\textbf{Professor} \\ Convidado 3}
+   %\assinatura{\textbf{Professor} \\ Convidado 4}
+      
+   \begin{center}
+    \vspace*{0.5cm}
+    {\large\imprimirlocal}
+    \par
+    {\large\imprimirdata}
+    \vspace*{1cm}
+  \end{center}
+  
+\end{folhadeaprovacao}
+
+% ---------------------------------------------------------------------------------------------
+% ---------------------------------------------------------------------------------Dedicatória-
+% ---------------------------------------------------------------------------------------------
+% \begin{dedicatoria}
+% 	\vspace*{\fill}
+% 	\centering
+% 	\noindent
+% 	\textit{ Este trabalho é dedicado às crianças adultas que,\\
+% 		quando pequenas, sonharam em se tornar cientistas.} \vspace*{\fill}
+% \end{dedicatoria}
+
+% ---------------------------------------------------------------------------------------------
+% ------------------------------------------------------------------------------Agradecimentos-
+% ---------------------------------------------------------------------------------------------
+% \begin{agradecimentos}
+% 	Os agradecimentos principais são direcionados à Gerald Weber, Miguel Frasson,
+% 	Leslie H. Watter, Bruno Parente Lima, Flávio de Vasconcellos Corrêa, Otavio Real
+% 	Salvador, Renato Machnievscz\footnote{Os nomes dos integrantes do primeiro
+% 		projeto abn\TeX\ foram extraídos de
+% 		\url{http://codigolivre.org.br/projects/abntex/}} e todos aqueles que
+% 	contribuíram para que a produção de trabalhos acadêmicos conforme
+% 	as normas ABNT com \LaTeX\ fosse possível.
+	
+% 	Agradecimentos especiais são direcionados ao Centro de Pesquisa em Arquitetura
+% 	da Informação\footnote{\url{http://www.cpai.unb.br/}} da Universidade de
+% 	Brasília (CPAI), ao grupo de usuários
+% 	\emph{latex-br}\footnote{\url{http://groups.google.com/group/latex-br}} e aos
+% 	novos voluntários do grupo
+% 	\emph{\abnTeX}\footnote{\url{http://groups.google.com/group/abntex2} e
+% 		\url{http://abntex2.googlecode.com/}}~que contribuíram e que ainda
+% 	contribuirão para a evolução do \abnTeX.
+	
+% \end{agradecimentos}
+
+% ---------------------------------------------------------------------------------------------
+% ------------------------------------------------------------------------------------Epígrafe-
+% ---------------------------------------------------------------------------------------------
+% \begin{epigrafe}
+% 	\vspace*{\fill}
+% 	\begin{flushright}
+% 		\textit{``Não vos amoldeis às estruturas deste mundo, \\
+% 			mas transformai-vos pela renovação da mente, \\
+% 			a fim de distinguir qual é a vontade de Deus: \\
+% 			o que é bom, o que Lhe é agradável, o que é perfeito.\\
+% 			(Bíblia Sagrada, Romanos 12, 2)}
+% 	\end{flushright}
+% \end{epigrafe}
+% ---
+
+% ---------------------------------------------------------------------------------------------
+% -------------------------------------------------------------------------resumo em português-
+% ---------------------------------------------------------------------------------------------
+\begin{resumo}
+	No curso de Ciência da Computação da Universidade Federal de São João del-Rei (UFSJ), a comprovação de atividades complementares, extensão e estágio é feita por e-mail, e cada documento é lido e conferido manualmente pelos coordenadores responsáveis, o que torna o processo demorado e pouco transparente para o estudante. Este trabalho apresenta o desenvolvimento de um sistema web que centraliza o envio, o acompanhamento e a análise dessas solicitações, com apoio de inteligência artificial na triagem dos documentos. O levantamento de requisitos baseou-se na análise das instruções normativas do curso e no contato com os professores responsáveis por cada modalidade, e o desenvolvimento seguiu o modelo incremental, com validações periódicas junto ao orientador. O sistema adota uma arquitetura baseada em serviços, composta por um módulo web em Next.js e um módulo de processamento em Python, que compartilham um banco de dados PostgreSQL e se comunicam por filas mantidas no Redis. O módulo de processamento utiliza um modelo de linguagem multimodal para extrair automaticamente as informações dos certificados e termos enviados.%
+% [IMPORTACAO-EMAIL-REMOVIDO] trecho retirado do resumo:
+% e um serviço de integração com as caixas de e-mail institucionais incorpora ao sistema as solicitações que continuam chegando por esse canal.
+ A decisão sobre cada solicitação permanece com o professor responsável, que revisa os dados extraídos ao lado do documento original. A avaliação, realizada por meio de testes funcionais e da comparação entre os dados extraídos e os valores corretos de uma amostra de [N] documentos, indicou taxa média de acerto de [X]\% na extração. Conclui-se que o uso de modelos de linguagem é viável como apoio à análise de documentos acadêmicos com formatos variados, reduzindo o trabalho manual de conferência sem retirar do avaliador a decisão final.
+
+ \vspace{\onelineskip}
+
+ \noindent
+ \textbf{Palavras-chave}: sistemas web. inteligência artificial. extração de informações. atividades complementares. modelos de linguagem.
+\end{resumo}
+
+% ---------------------------------------------------------------------------------------------
+% ----------------------------------------------------------------------------resumo em inglês-
+% ---------------------------------------------------------------------------------------------
+\begin{resumo}[Abstract]
+	\begin{otherlanguage*}{english}
+		In the Computer Science program at the Federal University of São João del-Rei (UFSJ), proof of complementary activities, extension activities and internships is submitted by e-mail, and each document is read and checked manually by the responsible coordinators, which makes the process slow and not very transparent for students. This work presents the development of a web system that centralizes the submission, tracking and review of these requests, supported by artificial intelligence in the screening of documents. Requirements elicitation was based on the analysis of the program's normative instructions and on direct contact with the professors responsible for each category, and development followed the incremental model, with periodic validations with the advisor. The system adopts a service-based architecture composed of a web module built with Next.js and a processing module written in Python, which share a PostgreSQL database and communicate through queues kept in Redis. The processing module uses a multimodal language model to automatically extract information from the submitted certificates and forms.%
+% [IMPORTACAO-EMAIL-REMOVIDO] trecho retirado do abstract:
+% and an integration service with the institutional mailboxes brings into the system the requests that still arrive through that channel.
+ The decision on each request remains with the responsible professor, who reviews the extracted data alongside the original document. The evaluation, carried out through functional tests and a comparison between the extracted data and the correct values of a sample of [N] documents, showed an average extraction accuracy of [X]\%. It is concluded that language models are a viable aid for reviewing academic documents with varied formats, reducing manual checking work without taking the final decision away from the reviewer.
+
+		\vspace{\onelineskip}
+
+		\noindent
+		\textbf{Keywords}: web systems. artificial intelligence. information extraction. complementary activities. language models.
+	\end{otherlanguage*}
+\end{resumo}

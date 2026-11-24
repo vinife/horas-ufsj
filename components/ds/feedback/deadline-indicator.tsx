@@ -25,7 +25,7 @@ export function DeadlineIndicator({
     return (
       <span
         className={cn(
-          "inline-flex items-center gap-1 font-medium text-status-denied",
+          "inline-flex items-center gap-1 font-medium text-status-denied-text",
           compact ? "text-[11px]" : "text-xs",
         )}
       >
@@ -41,7 +41,7 @@ export function DeadlineIndicator({
     <span
       className={cn(
         "inline-flex items-center gap-1 font-medium",
-        isNearDeadline ? "text-status-pending" : "text-foreground",
+        isNearDeadline ? "text-status-pending-text" : "text-foreground",
         compact ? "text-[11px]" : "text-xs",
       )}
     >

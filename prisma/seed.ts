@@ -1,4 +1,4 @@
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { db as prisma } from "../lib/db";
 
 const TOTAL_STUDENTS = Number(process.env.SEED_STUDENTS ?? 120);
@@ -54,7 +54,7 @@ type CertificateRow = {
   createdAt: Date;
   updatedAt: Date;
   aiDecision: CertificateStatus;
-  aiRaw: Prisma.InputJsonValue | null;
+  aiRaw: Prisma.InputJsonValue | typeof Prisma.DbNull;
 };
 
 function randomFrom<T>(items: readonly T[]) {
@@ -371,7 +371,7 @@ async function createCertificates(students: StudentSeed[], perStudent: number) {
         aiSuggestedHours: aiStatus === "COMPLETED" ? aiSuggestedHours : null,
         aiFeedback: aiRaw ? JSON.stringify(aiRaw, null, 2) : null,
         aiDecision,
-        aiRaw,
+        aiRaw: aiRaw ?? Prisma.DbNull,
         createdAt,
         updatedAt,
       });
@@ -398,7 +398,7 @@ async function createCertificates(students: StudentSeed[], perStudent: number) {
         createdAt,
         updatedAt: createdAt,
         aiDecision: "PENDING",
-        aiRaw: null,
+        aiRaw: Prisma.DbNull,
       });
     }
   }

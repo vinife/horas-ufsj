@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { FileText, RefreshCw, UploadCloud, X } from "lucide-react"
-import { notify } from "@/components/ds/notification"
+import { notify } from "@/components/ds/feedback/notification"
 import type { Accept } from "react-dropzone"
 import {
   Dropzone,
@@ -17,6 +17,8 @@ import {
   DropzoneTrigger,
   useDropzone,
 } from "@/components/ui/dropzone"
+import { Progress } from "@/components/ui/progress"
+import { Spinner } from "@/components/ui/spinner"
 import { cn } from "@/lib/utils"
 
 type UploadInputProps = {
@@ -250,7 +252,7 @@ export function UploadInput({
 
         <DropZoneArea className="flex-col px-6 py-8">
           <div className="flex flex-col items-center gap-2 text-center">
-            <div className="flex h-11 w-11 items-center justify-center rounded-full border border-border/60 bg-background text-foreground shadow-xs">
+            <div className="flex h-11 w-11 items-center justify-center rounded-full border border-border bg-background text-foreground shadow-xs">
               <UploadCloud className="h-5 w-5 text-muted-foreground" />
             </div>
             <div className="text-sm font-medium leading-none">{label}</div>
@@ -265,7 +267,7 @@ export function UploadInput({
             data-state="open"
             style={isScoped ? undefined : { top: `${overlayTopOffset + 16}px` }}
             className={cn(
-              "z-50 flex-col rounded-2xl border-2 border-dashed border-primary bg-background/95 px-6 py-8 shadow-2xl backdrop-blur-sm data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=open]:slide-in-from-bottom-2",
+              "z-50 flex-col rounded-xl border-2 border-dashed border-primary bg-background/95 px-6 py-8 shadow-2xl backdrop-blur-sm data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=open]:slide-in-from-bottom-2",
               isScoped ? "absolute inset-3" : "fixed inset-x-4 bottom-4",
             )}
           >
@@ -291,38 +293,48 @@ export function UploadInput({
               <DropzoneFileListItem
                 key={file.id}
                 file={file}
-                className="border border-border bg-card"
+                className="gap-1 border border-border bg-card py-1.5 pr-1.5 pl-3"
               >
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2 text-sm text-foreground">
-                    <FileText className="h-4 w-4 text-muted-foreground" />
-                    <span className="truncate">{file.fileName}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {file.status === "pending" && (
-                      <div className="w-28 space-y-1">
-                        <div className="h-2 overflow-hidden rounded-full bg-muted">
-                          <div
-                            className="h-full rounded-full bg-primary transition-[width] duration-150"
-                            style={{ width: `${Math.max(file.progress, 2)}%` }}
-                          />
-                        </div>
-                        <div className="text-[10px] text-muted-foreground text-right">
+                <div className="flex items-center gap-3">
+                  <FileText className="size-4 shrink-0 text-muted-foreground" />
+                  <span
+                    className="min-w-0 flex-1 truncate text-sm text-foreground"
+                    title={file.fileName}
+                  >
+                    {file.fileName}
+                  </span>
+                  {file.status === "pending" &&
+                    (file.progress >= 100 ? (
+                      // Bytes enviados; o servidor ainda está salvando no Drive.
+                      <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+                        <Spinner className="size-3.5" />
+                        Processando...
+                      </span>
+                    ) : (
+                      <span className="flex shrink-0 items-center gap-2">
+                        <Progress
+                          value={file.progress}
+                          className="h-1.5 w-20 sm:w-28"
+                          aria-label={`Enviando ${file.fileName}`}
+                        />
+                        <span className="w-8 text-right text-xs tabular-nums text-muted-foreground">
                           {Math.round(file.progress)}%
-                        </div>
-                      </div>
-                    )}
+                        </span>
+                      </span>
+                    ))}
+                  <div className="flex shrink-0 items-center">
                     {file.status === "error" && (
-                      <DropzoneRetryFile variant="ghost" size="icon">
-                        <RefreshCw className="h-4 w-4" />
+                      <DropzoneRetryFile variant="ghost" size="icon-sm" aria-label="Tentar novamente">
+                        <RefreshCw className="size-4" />
                       </DropzoneRetryFile>
                     )}
-                    <DropzoneRemoveFile variant="ghost" size="icon">
-                      <X className="h-4 w-4" />
+                    <DropzoneRemoveFile variant="ghost" size="icon-sm" aria-label="Remover arquivo">
+                      <X className="size-4" />
                     </DropzoneRemoveFile>
                   </div>
                 </div>
-                <DropzoneFileMessage />
+                {/* Só renderiza com erro: vazio, reservava h-5 de espaço em branco */}
+                {file.status === "error" && <DropzoneFileMessage className="h-auto" />}
               </DropzoneFileListItem>
             ))}
           </DropzoneFileList>

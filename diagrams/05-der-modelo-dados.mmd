@@ -1,0 +1,112 @@
+---
+config:
+  theme: default
+---
+erDiagram
+    User {
+        String id PK
+        String name
+        String email UK "obrigatório"
+        UserRole role "obrigatório"
+        Status accessStatus "obrigatório"
+        Boolean canManageComplementar
+        Boolean canManageExtensao
+        Boolean canManageEstagio
+        Boolean canManageUsers
+        DateTime complementarCompletedNotifiedAt
+        DateTime extensaoCompletedNotifiedAt
+        DateTime estagioCapNotifiedAt
+        DateTime adminDigestSentAt
+    }
+
+    Certificate {
+        String id PK
+        String userId FK "obrigatório"
+        String internshipId FK,UK
+        String extensionProjectId FK,UK
+        String title "obrigatório"
+        Int hours
+        CertificateType certificatetype "obrigatório"
+        Status status "obrigatório"
+        ComplementarHourType complementarHourType
+        String fileId "obrigatório"
+        AiStatus aiStatus "obrigatório"
+        Status aiDecision "obrigatório"
+        String aiSuggestedTitle
+        Int aiSuggestedHours
+        Json aiRaw
+    }
+
+    ExtensionProject {
+        String id PK
+        String userId FK "obrigatório"
+        String title "obrigatório"
+        String coordinatorName "obrigatório"
+        String coordinatorEmail "obrigatório"
+        String workPlan "obrigatório"
+        ExtensionProjectStatus status "obrigatório"
+        String feedback
+    }
+
+    Internship {
+        String id PK
+        String userId FK "obrigatório"
+        InternshipStatus status "obrigatório"
+        String company
+        String supervisor
+        DateTime start
+        DateTime end
+        DateTime finalizedAt
+    }
+
+    InternshipSubmission {
+        String id PK
+        String internshipId FK "obrigatório"
+        InternshipSubmissionKind kind "obrigatório"
+        String fileId "obrigatório"
+        Status status "obrigatório"
+        String feedback
+        DateTime reviewedAt
+    }
+
+    InternshipSubmissionFile {
+        String id PK
+        String submissionId FK "obrigatório"
+        Int version "obrigatório"
+        InternshipFileStage stage "obrigatório"
+        String fileId "obrigatório"
+    }
+
+    InternshipDocument {
+        String id PK
+        String internshipId FK "obrigatório"
+        InternshipDocumentKind kind "obrigatório"
+        String fileId "obrigatório"
+        Status status "obrigatório"
+        String feedback
+    }
+
+    InternshipReminder {
+        String id PK
+        String internshipId FK "obrigatório"
+        InternshipReminderKind kind "obrigatório"
+        DateTime dueDate "obrigatório"
+        DateTime sentAt "obrigatório"
+    }
+
+    SystemConfig {
+        String id PK
+        String tunedTextModel
+        Int extensaoLimit "obrigatório"
+        Int complementarLimit "obrigatório"
+    }
+
+    User ||--o{ Certificate : possui
+    User ||--o{ ExtensionProject : propõe
+    User ||--o{ Internship : realiza
+    Internship ||--o{ InternshipSubmission : recebe
+    InternshipSubmission ||--o{ InternshipSubmissionFile : versiona
+    Internship ||--o{ InternshipDocument : recebe
+    Internship ||--o{ InternshipReminder : gera
+    Internship |o--o| Certificate : origina
+    ExtensionProject |o--o| Certificate : comprova

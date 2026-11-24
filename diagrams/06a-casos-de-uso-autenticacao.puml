@@ -1,0 +1,51 @@
+@startuml 06a-casos-de-uso-autenticacao
+title Casos de Uso — Autenticação e Notificações
+
+left to right direction
+skinparam backgroundColor #FFFFFF
+
+actor Usuário
+actor Aluno
+actor Administrador
+Aluno -up-|> Usuário
+Administrador -up-|> Usuário
+
+actor "CAS UFSJ" as CAS <<sistema>>
+actor "Google OAuth" as Google <<sistema>>
+
+rectangle "Sistema horas-ufsj" {
+  usecase "Autenticar-se" as UC1
+  usecase "Entrar via CAS UFSJ" as UC1a
+  usecase "Entrar via Google" as UC1b
+  usecase "Encerrar sessão" as UC2
+  usecase "Acessar painel\nconforme perfil" as UC3
+
+  usecase "Consultar notificações\n(contadores de pendências)" as UC4
+  usecase "Ver atualizações das\nminhas solicitações" as UC4a
+  usecase "Marcar notificações\ncomo vistas" as UC4b
+  usecase "Ver pendências das\náreas que administro" as UC4c
+}
+
+Usuário --> UC1
+Usuário --> UC2
+Usuário --> UC4
+
+UC1a -up-|> UC1
+UC1b -up-|> UC1
+UC1a --> CAS
+UC1b --> Google
+UC1 ..> UC3 : <<include>>
+
+Aluno --> UC4a
+Aluno --> UC4b
+Administrador --> UC4c
+UC4a -up-|> UC4
+UC4c -up-|> UC4
+
+note bottom of UC4c
+  Contadores filtrados pelas permissões:
+  complementar, extensão, estágio
+  (estágios e documentos pendentes) e usuários.
+end note
+
+@enduml

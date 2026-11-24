@@ -3,8 +3,8 @@
 import * as React from "react";
 import { Save } from "lucide-react";
 import { Button } from "@/components/ds/button";
-import { notify } from "@/components/ds/notification";
-import { UploadInput } from "@/components/ds/uploadinput";
+import { notify } from "@/components/ds/feedback/notification";
+import { UploadInput } from "@/components/shared/upload-input";
 import {
   Dialog,
   DialogContent,
@@ -19,7 +19,11 @@ import {
   MAX_UPLOAD_SIZE_BYTES,
 } from "@/lib/schemas/upload.schema";
 
-const INTERNSHIP_ENDPOINT = "/api/student/internship";
+import {
+  createInternshipAction,
+  resubmitInternshipAction,
+} from "@/app/actions/student/internship";
+import { unwrap } from "@/lib/action-result";
 
 type InternshipFormDialogMode = "create" | "edit" | "extend";
 
@@ -86,21 +90,11 @@ export function InternshipFormDialog({
 
     setIsSubmitting(true);
     try {
-      const res = await fetch(INTERNSHIP_ENDPOINT, {
-        method: mode === "create" ? "POST" : "PATCH",
-        credentials: "include",
-        body: formData,
-      });
-
-      const data = (await res.json().catch(() => null)) as {
-        error?: string;
-      } | null;
-
-      if (!res.ok) {
-        throw new Error(
-          data?.error ?? "Não foi possível enviar o termo.",
-        );
-      }
+      unwrap(
+        mode === "create"
+          ? await createInternshipAction(formData)
+          : await resubmitInternshipAction(formData),
+      );
 
       notify.success(
         "Termo enviado",

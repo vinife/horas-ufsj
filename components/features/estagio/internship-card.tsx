@@ -5,12 +5,12 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Circle, FileSignature } from "lucide-react";
 import { Card } from "@/components/ds/card";
 import { Button } from "@/components/ds/button";
-import { notify } from "@/components/ds/notification";
-import { InternshipFormDialog } from "@/components/ds/internship-form-dialog";
+import { notify } from "@/components/ds/feedback/notification";
+import { InternshipFormDialog } from "@/components/features/estagio/internship-form-dialog";
 import {
   InternshipDocumentUploadDialog,
   type InternshipDocumentKind,
-} from "@/components/ds/internship-document-upload-dialog";
+} from "@/components/features/estagio/internship-document-upload-dialog";
 import { Badge } from "@/components/ui/badge";
 import {
   Tooltip,
@@ -26,6 +26,8 @@ import {
   getNextPartialReportDate,
   isWithinExtensionWindow,
 } from "@/lib/internship/rules";
+import { getStudentInternshipAction } from "@/app/actions/student/internship";
+import { unwrap } from "@/lib/action-result";
 import { cn } from "@/lib/utils";
 
 export type InternshipSubmissionFilePayload = {
@@ -110,22 +112,16 @@ function getEligibleDocumentKinds(
 
 type InternshipCardProps = {
   title?: string;
-  endpoint?: string;
   className?: string;
 };
 
 type FormDialogMode = "create" | "edit" | "extend";
 
-async function fetchInternship(
-  endpoint: string,
-): Promise<InternshipPayload | null> {
-  const res = await fetch(endpoint, { credentials: "include" });
-  if (!res.ok) {
-    throw new Error("Failed to fetch internship");
-  }
-  const data = (await res.json()) as { internship: InternshipPayload | null };
-  return data.internship ?? null;
+async function fetchInternship(): Promise<InternshipPayload | null> {
+  return unwrap(await getStudentInternshipAction()).internship;
 }
+
+const INTERNSHIP_QUERY_KEY = ["internship"] as const;
 
 function formatDate(input: string | null) {
   if (!input) return "-";
@@ -343,11 +339,10 @@ function formatStatus(status: InternshipPayload["status"]) {
 
 export function InternshipCard({
   title = "Estágio",
-  endpoint = "/api/student/internship",
   className,
 }: InternshipCardProps) {
   const queryClient = useQueryClient();
-  const queryKey = React.useMemo(() => ["internship", endpoint], [endpoint]);
+  const queryKey = INTERNSHIP_QUERY_KEY;
   const hasShownLoadErrorRef = React.useRef(false);
 
   const [isDialogOpen, setIsDialogOpen] = React.useState(false);
@@ -357,7 +352,7 @@ export function InternshipCard({
 
   const { data: internship, isLoading, isError } = useQuery({
     queryKey,
-    queryFn: () => fetchInternship(endpoint),
+    queryFn: fetchInternship,
   });
 
   React.useEffect(() => {

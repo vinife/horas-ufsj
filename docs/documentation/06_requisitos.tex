@@ -1,0 +1,182 @@
+% ---
+% Capitulo de requisitos e modelagem
+% ---
+% ATENÇÃO: itens marcados com [?] foram deduzidos e precisam ser confirmados
+% com o que está implementado. Remova o marcador após conferir.
+\chapter{Requisitos e Modelagem}
+\label{cap:requisitos}
+
+Este capítulo apresenta os requisitos do sistema, definidos a partir da análise do \autoref{cap:analise-contexto}, e a modelagem que orientou sua implementação. Os requisitos são identificados por códigos (RF para funcionais, RNF para não funcionais e RN para regras de negócio), e a coluna de origem indica o problema identificado (P1 a P6) ou a norma que motivou cada um.
+
+\section{Perfis de usuário}
+\label{sec:perfis}
+
+O sistema possui três perfis de acesso:
+
+\begin{itemize}
+  \item \textbf{Discente}: envia solicitações e acompanha sua situação;
+  \item \textbf{Professor responsável}: analisa as solicitações da modalidade sob sua responsabilidade (atividades complementares, extensão ou estágio);
+  \item \textbf{Administrador}: função exercida pela coordenação do curso, que gerencia usuários, perfis e configurações do sistema.
+\end{itemize}
+
+\section{Requisitos funcionais}
+\label{sec:requisitos-funcionais}
+
+Os requisitos funcionais estão organizados por perfil nos Quadros~\ref{quadro:rf-discente} a~\ref{quadro:rf-sistema}, e os requisitos de notificação, que atendem a mais de um perfil, estão reunidos no \autoref{quadro:rf-notificacoes}.
+
+\begin{quadro}[!htbp]
+\caption{Requisitos funcionais do perfil discente}
+\label{quadro:rf-discente}
+\centering
+\small
+\begin{tabular}{|p{1.2cm}|p{12.8cm}|}
+\hline
+\textbf{ID} & \textbf{Descrição} \\ \hline
+RF01 & O sistema deve permitir que o usuário se autentique com sua conta institucional. \\ \hline
+RF02 & O sistema deve permitir que o discente crie uma solicitação, informando a modalidade e anexando os documentos comprobatórios. \\ \hline
+RF03 & O sistema deve permitir que o discente acompanhe a situação de suas solicitações. \\ \hline
+RF04 & O sistema deve exibir ao discente o total de horas aprovadas por modalidade. \\ \hline
+RF05 & O sistema deve permitir que o discente corrija e reenvie uma solicitação devolvida pelo professor. \\ \hline
+\end{tabular}
+\end{quadro}
+
+\begin{quadro}[!htbp]
+\caption{Requisitos funcionais dos perfis professor e administrador}
+\label{quadro:rf-professor}
+\centering
+\small
+\begin{tabular}{|p{1.2cm}|p{12.8cm}|}
+\hline
+\textbf{ID} & \textbf{Descrição} \\ \hline
+RF06 & O sistema deve listar ao professor as solicitações de sua modalidade, com filtros por situação. \\ \hline
+RF07 & O sistema deve permitir que o professor visualize os documentos anexados e as informações extraídas pela IA, se disponibilizadas, apresentadas como sugestão. \\ \hline
+RF08 & O sistema deve permitir que o professor registre a carga horária validada de cada solicitação aprovada. \\ \hline
+RF09 & O sistema deve permitir que o professor aprove, reprove ou devolva a solicitação, exigindo justificativa nos dois últimos casos. \\ \hline
+RF10 & O sistema deve permitir que o administrador gerencie usuários, aprove solicitações de acesso e atribua professores às modalidades. \\ \hline
+RF11 & O sistema deve permitir que o administrador gerencie as categorias de atividades complementares e seus limites de horas. \\ \hline
+\end{tabular}
+\end{quadro}
+
+\begin{quadro}[!htbp]
+\caption{Requisitos funcionais executados pelo sistema}
+\label{quadro:rf-sistema}
+\centering
+\small
+\begin{tabular}{|p{1.2cm}|p{12.8cm}|}
+\hline
+\textbf{ID} & \textbf{Descrição} \\ \hline
+RF12 & O sistema deve enviar os documentos das solicitações de atividades complementares e de extensão para processamento assíncrono pelo módulo de IA; os documentos de estágio não são processados pela IA, em atenção à LGPD. \\ \hline
+% [IMPORTACAO-EMAIL-REMOVIDO] requisitos retirados; os seguintes (antigos RF15 a RF23) foram renumerados para RF13 a RF21
+% RF13 & [?] O sistema deve importar as mensagens e anexos recebidos nas caixas de e-mail de cada modalidade, criando as solicitações correspondentes. \\ \hline
+% RF14 & [?] O sistema deve associar as solicitações importadas por e-mail ao discente correspondente. \\ \hline
+RF13 & O sistema deve impedir a aprovação de horas que ultrapassem a carga horária máxima de cada modalidade e o limite de cada categoria de atividade complementar, considerando as horas de estágio como uma categoria de atividade complementar sujeita ao seu próprio limite (RN01, RN02, RN11 e RN12). \\ \hline
+RF14 & O sistema deve sinalizar os prazos de renovação e de entrega de relatórios de estágio. \\ \hline
+\end{tabular}
+\end{quadro}
+
+\subsection{Notificações}
+\label{sec:requisitos-notificacoes}
+
+Como a análise depende de várias idas e vindas entre discente e professor, o sistema avisa as partes sempre que há novidades, tanto no painel quanto por e-mail. Os avisos por e-mail são enviados a partir de uma conta institucional e não exigem que o usuário esteja conectado ao sistema.
+
+\begin{quadro}[!htbp]
+\caption{Requisitos funcionais de notificação}
+\label{quadro:rf-notificacoes}
+\centering
+\small
+\begin{tabular}{|p{1.2cm}|p{12.8cm}|}
+\hline
+\textbf{ID} & \textbf{Descrição} \\ \hline
+RF15 & O sistema deve exibir no painel do discente as atualizações de suas solicitações ainda não vistas, e permitir que ele as marque como vistas. \\ \hline
+RF16 & O sistema deve exibir no painel do professor a quantidade de itens pendentes em cada modalidade sob sua responsabilidade e, ao administrador, as solicitações de acesso pendentes. \\ \hline
+RF17 & O sistema deve avisar o discente por e-mail a cada decisão sobre suas solicitações (aprovação, reprovação com a justificativa, assinatura de termo de estágio e finalização do estágio). \\ \hline
+RF18 & O sistema deve avisar por e-mail os professores de cada modalidade quando um discente completar a carga horária exigida de atividades complementares ou de extensão, ou atingir o teto de horas de estágio. \\ \hline
+RF19 & O sistema deve avisar por e-mail o coordenador indicado em um projeto de extensão cadastrado pelo discente. \\ \hline
+RF20 & O sistema deve enviar aos professores um e-mail de novidades com as novas solicitações pendentes de sua modalidade e, ao administrador, as novas solicitações de acesso. \\ \hline
+RF21 & O sistema deve enviar ao discente um e-mail de novidades com os prazos de estágio que se aproximam, como a janela do Termo Aditivo e a entrega do relatório parcial. \\ \hline
+\end{tabular}
+\end{quadro}
+
+\section{Requisitos não funcionais}
+\label{sec:requisitos-nao-funcionais}
+
+\begin{quadro}[!htbp]
+\caption{Requisitos não funcionais}
+\label{quadro:rnf}
+\centering
+\small
+\begin{tabular}{|p{1.4cm}|p{2.8cm}|p{10cm}|}
+\hline
+\textbf{ID} & \textbf{Categoria} & \textbf{Descrição} \\ \hline
+RNF01 & Portabilidade & O sistema deve ser acessível por navegador web, em computadores e dispositivos móveis. \\ \hline
+RNF02 & Desempenho & O processamento dos documentos deve ocorrer de forma assíncrona, sem bloquear a interface do usuário. \\ \hline
+RNF03 & Confiabilidade & Em caso de falha no processamento, a tarefa deve ser executada novamente de forma automática, sem perda da solicitação. \\ \hline
+RNF04 & Segurança & O acesso às funcionalidades deve ser restrito conforme o perfil do usuário, e cada professor deve acessar apenas as solicitações de sua modalidade. \\ \hline
+RNF05 & Privacidade & O tratamento dos dados pessoais dos discentes deve observar a LGPD, e as credenciais de acesso a serviços externos não devem constar no código-fonte. \\ \hline
+RNF06 & Manutenibilidade & Os dados trocados entre interface e servidor devem ser validados por esquemas tipados. \\ \hline
+RNF07 & Confiabilidade & O envio de e-mails deve ocorrer de forma assíncrona, por meio de fila, com novas tentativas automáticas em caso de falha; uma falha no envio não deve impedir a conclusão da operação que gerou o aviso. \\ \hline
+\end{tabular}
+\end{quadro}
+
+\section{Regras de negócio}
+\label{sec:regras-negocio}
+
+As regras de negócio foram extraídas das instruções normativas do curso e da decisão de projeto de manter a análise final sob responsabilidade humana. Nem todas são verificadas automaticamente pelo sistema, mas todas orientam a análise realizada pelo professor.
+
+\begin{quadro}[!htbp]
+\caption{Regras de negócio}
+\label{quadro:rn}
+\centering
+\small
+\begin{tabular}{|p{1.2cm}|p{12.8cm}|}
+\hline
+\textbf{ID} & \textbf{Descrição} \\ \hline
+RN01 & São exigidas 270 horas de atividades complementares, realizadas após o ingresso no curso. \\ \hline
+RN02 & Cada atividade complementar possui carga horária e limites por certificado e por categoria definidos no Anexo I da norma. \\ \hline
+RN03 & A participação em extensão deve ser comunicada antes do início das atividades. \\ \hline
+RN04 & As horas de extensão contabilizadas são as informadas no certificado, que deve conter nome do discente, total de horas e relatório das atividades. \\ \hline
+RN05 & Só são aceitos certificados de extensão assinados eletronicamente, com verificação de autenticidade. \\ \hline
+RN06 & Os documentos de efetivação do estágio devem ser enviados com pelo menos uma semana de antecedência do início. \\ \hline
+RN07 & O Termo Aditivo de renovação deve ser enviado entre quatro e duas semanas antes do término do estágio. \\ \hline
+RN08 & Deve ser entregue um relatório parcial de estágio a cada seis meses. \\ \hline
+RN09 & O estágio tem duração máxima de um ano, prorrogável por mais um. \\ \hline
+RN10 & A decisão sobre cada solicitação cabe sempre ao professor responsável; as informações extraídas pela IA têm caráter de sugestão. \\ \hline
+RN11 & São exigidas 330 horas de extensão. \\ \hline
+RN12 & As horas de estágio não obrigatório contam como atividade complementar até o limite de 180 horas. \\ \hline
+RN13 & O aviso de carga horária concluída é enviado uma única vez por discente e por modalidade, mesmo que novas horas sejam aprovadas depois. \\ \hline
+\end{tabular}
+
+\end{quadro}
+
+\section{Casos de uso}
+% [IMPORTACAO-EMAIL-REMOVIDO] no parágrafo abaixo foi retirado "ou pela importação de um e-mail" após "pelo discente"
+\label{sec:casos-uso}
+
+A \autoref{fig:casos-uso} apresenta o diagrama de casos de uso do sistema. O principal fluxo começa com a criação da solicitação pelo discente; em seguida, o sistema processa os documentos de forma assíncrona e disponibiliza as informações extraídas ao professor responsável, que revisa os dados e registra sua decisão. Cada decisão gera um aviso ao discente, no painel e por e-mail, e a aprovação que completa a carga horária exigida gera um aviso por e-mail aos professores da modalidade.
+
+\begin{figure}[htb]
+\caption{Diagrama de casos de uso}
+\label{fig:casos-uso}
+\centering
+\includegraphics[width=\textwidth,height=0.75\textheight,keepaspectratio]{files/06-casos-de-uso.pdf}
+\end{figure}
+
+\section{Modelagem de dados}
+\label{sec:modelagem-dados}
+
+A \autoref{fig:modelo-dados} apresenta o modelo de dados do sistema, implementado no PostgreSQL por meio do esquema do Prisma.
+
+A entidade \textit{User} representa tanto discentes quanto professores, distinguidos pelo campo \textit{role}. Para os professores, os campos \textit{canManageComplementar}, \textit{canManageExtensao}, \textit{canManageEstagio} e \textit{canManageUsers} indicam as modalidades sob sua responsabilidade e a permissão para gerenciar usuários, o que permite restringir o acesso de cada professor às solicitações que lhe cabem (RNF04). Os campos terminados em \textit{NotifiedAt} registram quando o aviso de carga horária concluída foi enviado, garantindo que ele ocorra uma única vez por discente e por modalidade (RN13).
+
+A entidade \textit{Certificate} armazena os comprovantes de atividades complementares e de extensão. Cada registro separa os dados oficiais, que valem para o discente após a decisão do professor (título, carga horária, categoria e situação), das informações sugeridas pelo módulo de inteligência artificial (\textit{aiStatus}, \textit{aiDecision}, \textit{aiSuggestedTitle}, \textit{aiSuggestedHours} e a resposta completa em \textit{aiRaw}). Essa separação preserva a sugestão original do modelo e assegura que a decisão final seja sempre do professor (RN10). O arquivo enviado não é guardado no banco, apenas seu identificador e endereço no Google Drive.
+
+O estágio é representado pela entidade \textit{Internship}, que concentra a empresa, o supervisor e o período do estágio, preenchidos pela coordenação ao aprovar o termo. Cada estágio possui submissões (\textit{InternshipSubmission}) do tipo efetivação ou renovação, e cada submissão mantém o histórico de versões do arquivo em \textit{InternshipSubmissionFile}, distinguindo os documentos enviados pelo discente da versão assinada pela coordenação. Os relatórios parciais, o relatório final, o Termo de Realização e o Termo de Rescisão são registrados em \textit{InternshipDocument}, e os lembretes de prazo já enviados ao discente, em \textit{InternshipReminder}, o que reproduz os fluxos definidos pela Instrução Normativa nº 04/2025 descritos na \autoref{sec:regras-modalidades}.
+
+A entidade \textit{ExtensionProject} registra o projeto de extensão proposto pelo discente, com os dados do coordenador e o plano de trabalho. Quando o projeto é concluído, o certificado final assinado é armazenado como um \textit{Certificate} vinculado ao projeto; da mesma forma, um estágio concluído origina um \textit{Certificate} com suas horas. Por fim, \textit{SystemConfig} guarda parâmetros globais, como as cargas horárias exigidas de extensão (330 horas) e de atividades complementares (270 horas), além do modelo de IA ajustado em uso.
+
+\begin{figure}[htb]
+\caption{Modelo de dados do sistema}
+\label{fig:modelo-dados}
+\centering
+\includegraphics[width=\textwidth,height=0.8\textheight,keepaspectratio]{files/data_model_er.png}
+\end{figure}

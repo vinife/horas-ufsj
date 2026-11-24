@@ -1,0 +1,14 @@
+# Dev local: sobe só Postgres e Redis, acessíveis apenas desta máquina.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis
+#   bun dev                                     # app Next na máquina
+#   cd worker-ia && uv run python -m src.main   # worker na máquina
+#
+# No .env local use DATABASE_URL/REDIS_URL apontando para localhost.
+services:
+  postgres:
+    ports:
+      - "127.0.0.1:5432:5432"
+  redis:
+    ports:
+      - "127.0.0.1:6379:6379"

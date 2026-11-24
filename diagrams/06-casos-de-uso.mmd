@@ -1,0 +1,79 @@
+---
+title: Casos de Uso — Visão Geral
+config:
+  theme: default
+---
+%% Mermaid não possui diagrama de casos de uso nativo:
+%% atores = retângulos, casos de uso = elipses (stadium),
+%% «include»/«extend» = setas tracejadas rotuladas.
+flowchart LR
+    Aluno["👤 Aluno"]
+    AdmComp["👤 Admin. Complementares<br/>(canManageComplementar)"]
+    AdmExt["👤 Admin. Extensão<br/>(canManageExtensao)"]
+    AdmEst["👤 Admin. Estágio<br/>(canManageEstagio)"]
+    AdmUsr["👤 Admin. Usuários<br/>(canManageUsers)"]
+
+    IdP["«sistema»<br/>Provedor de Identidade<br/>(CAS UFSJ / Google)"]
+    IA["«sistema»<br/>Worker IA<br/>(Python)"]
+    Drive["«sistema»<br/>Google Drive"]
+    Mail["«sistema»<br/>Serviço de E-mail<br/>(Gmail)"]
+
+    subgraph Sistema["Sistema horas-ufsj"]
+        UC_Auth(["Autenticar-se"])
+        UC_Notif(["Consultar notificações"])
+
+        subgraph PComp["Horas Complementares"]
+            UC_Comp(["Gerenciar certificados<br/>complementares"])
+            UC_CompRev(["Avaliar certificados<br/>complementares"])
+        end
+        subgraph PExt["Extensão"]
+            UC_Ext(["Gerenciar projetos<br/>de extensão"])
+            UC_ExtRev(["Avaliar projetos e<br/>certificados de extensão"])
+        end
+        subgraph PEst["Estágio"]
+            UC_Est(["Gerenciar estágio"])
+            UC_EstRev(["Avaliar e acompanhar<br/>estágios"])
+        end
+        subgraph PAdm["Administração"]
+            UC_Users(["Gerenciar usuários<br/>e permissões"])
+        end
+        UC_Marcos(["Notificar marcos<br/>de horas"])
+        UC_Store(["Armazenar arquivos"])
+        UC_IA(["Triar certificado<br/>por IA"])
+    end
+
+    Aluno --> UC_Auth
+    Aluno --> UC_Notif
+    Aluno --> UC_Comp
+    Aluno --> UC_Ext
+    Aluno --> UC_Est
+
+    AdmComp --> UC_Auth
+    AdmComp --> UC_CompRev
+    AdmExt --> UC_Auth
+    AdmExt --> UC_ExtRev
+    AdmEst --> UC_Auth
+    AdmEst --> UC_EstRev
+    AdmUsr --> UC_Auth
+    AdmUsr --> UC_Users
+
+    UC_Notif ~~~ UC_Auth
+    UC_Auth --> IdP
+    UC_Comp -.->|"«include»"| UC_IA
+    UC_Comp -.->|"«include»"| UC_Store
+    UC_Ext -.->|"«include»"| UC_Store
+    UC_Est -.->|"«include»"| UC_Store
+    UC_IA --> IA
+    UC_Store --> Drive
+    UC_Marcos --> Mail
+
+    UC_Marcos -.->|"«extend»"| UC_CompRev
+    UC_Marcos -.->|"«extend»"| UC_ExtRev
+    UC_Marcos -.->|"«extend»"| UC_EstRev
+
+    classDef actor fill:#fff,stroke:#333,stroke-width:1px,color:#000
+    classDef system fill:#eef,stroke:#557,stroke-dasharray:4 2,color:#000
+    classDef uc fill:#fefece,stroke:#a80036,color:#000
+    class Aluno,AdmComp,AdmExt,AdmEst,AdmUsr actor
+    class IdP,IA,Drive,Mail system
+    class UC_Auth,UC_Notif,UC_Comp,UC_CompRev,UC_Ext,UC_ExtRev,UC_Est,UC_EstRev,UC_Users,UC_Marcos,UC_Store,UC_IA uc

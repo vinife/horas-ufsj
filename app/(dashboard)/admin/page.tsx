@@ -1,17 +1,26 @@
-import { Suspense } from "react"
-import { Spinner } from "@/components/ui/spinner"
-import AdminDashboardPage from "./AdminDashboardPage"
+import { Suspense } from "react";
+import { redirect } from "next/navigation";
+import { AuthProvider } from "@/components/providers/auth-provider";
+import { Spinner } from "@/components/ui/spinner";
+import { getCurrentUser } from "@/lib/server/data/session";
+import AdminDashboardPage from "./AdminDashboardPage";
 
-export default function AdminPage() {
+export default async function AdminPage() {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  if (user.role !== "admin") redirect("/student");
+
   return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-screen items-center justify-center">
-          <Spinner className="size-6 text-muted-foreground" />
-        </div>
-      }
-    >
-      <AdminDashboardPage />
-    </Suspense>
-  )
+    <AuthProvider user={user}>
+      <Suspense
+        fallback={
+          <div className="flex min-h-screen items-center justify-center">
+            <Spinner className="size-6 text-muted-foreground" />
+          </div>
+        }
+      >
+        <AdminDashboardPage />
+      </Suspense>
+    </AuthProvider>
+  );
 }

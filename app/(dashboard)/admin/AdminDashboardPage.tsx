@@ -3,14 +3,17 @@
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { parseAsString, useQueryState } from "nuqs";
-import { AdminCard } from "@/components/ds/admincard";
+import { AdminCard } from "@/components/features/complementar/complementar-admin-card";
 import { Card } from "@/components/ds/card";
-import { ExtensionAdminCard } from "@/components/ds/extension-admin-card";
-import { Header } from "@/components/ds/header";
-import { InternshipAdminCard } from "@/components/ds/internship-admin-card";
-import { UsersCard } from "@/components/ds/userscard";
+import { ExtensionAdminCard } from "@/components/features/extensao/extension-admin-card";
+import { Header } from "@/components/layout/header/header";
+import { InternshipAdminCard } from "@/components/features/estagio/internship-admin-card";
+import { UsersCard } from "@/components/features/usuarios/users-card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useAuthStore } from "@/lib/auth-store";
+import { getAdminNotificationCountsAction } from "@/app/actions/admin/notifications";
+import { signOutAction } from "@/app/actions/auth";
+import { unwrap } from "@/lib/action-result";
+import { useAuth } from "@/components/providers/auth-provider";
 
 const TABS = [
   {
@@ -41,30 +44,8 @@ const TABS = [
 
 type TabId = (typeof TABS)[number]["id"];
 type PermissionKey = (typeof TABS)[number]["permission"];
-type NotificationKey = (typeof TABS)[number]["notificationKey"];
-
-type AdminNotificationCounts = Record<NotificationKey, number>;
 
 const NOTIFICATION_QUERY_KEY = ["admin-notification-counts"] as const;
-
-async function fetchAdminNotificationCounts(): Promise<AdminNotificationCounts> {
-  const res = await fetch("/api/admin/notifications", {
-    credentials: "include",
-  });
-
-  if (!res.ok) {
-    throw new Error("Falha ao carregar notificações.");
-  }
-
-  const payload = (await res.json()) as Partial<AdminNotificationCounts>;
-
-  return {
-    complementar: payload.complementar ?? 0,
-    extensao: payload.extensao ?? 0,
-    estagio: payload.estagio ?? 0,
-    usuarios: payload.usuarios ?? 0,
-  };
-}
 
 function isTabId(value: string): value is TabId {
   return TABS.some((tab) => tab.id === value);
@@ -84,8 +65,7 @@ function normalizeTabParam(
 }
 
 export default function AdminDashboardPage() {
-  const authStatus = useAuthStore((state) => state.status);
-  const authUser = useAuthStore((state) => state.user);
+  const { status: authStatus, user: authUser } = useAuth();
   const [tabParam, setTabParam] = useQueryState(
     "tab",
     parseAsString.withDefault("Complementar"),
@@ -93,7 +73,7 @@ export default function AdminDashboardPage() {
 
   const { data: notificationCounts } = useQuery({
     queryKey: NOTIFICATION_QUERY_KEY,
-    queryFn: fetchAdminNotificationCounts,
+    queryFn: async () => unwrap(await getAdminNotificationCountsAction()),
     enabled:
       authStatus === "authed" &&
       authUser?.role === "admin" &&
@@ -144,7 +124,7 @@ export default function AdminDashboardPage() {
           setTabParam(id, { history: "push" });
         }}
         onLogout={() => {
-          window.location.href = "/api/auth/signout";
+          void signOutAction();
         }}
       />
       <main className="flex-1 min-h-0 p-4">
@@ -194,7 +174,6 @@ export default function AdminDashboardPage() {
           {activeTabId === "Complementar" && (
             <AdminCard
               title="Comprovantes de Atividades Complementar"
-              endpoint="/api/admin/uploads/complementar"
               uploadType="complementar"
               className="m-0 h-full"
             />

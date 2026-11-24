@@ -1,5 +1,5 @@
 import { GraduationCap, ShieldUser } from "lucide-react";
-import { ManagedRole } from "./users-types";
+import { ManagedRole } from "@/lib/types/users";
 
 type RoleBadgeProps = {
   role: ManagedRole;
@@ -23,7 +23,7 @@ export function RoleBadge({ role, iconOnly = false }: RoleBadgeProps) {
   }
 
   return (
-    <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/50 px-2 py-0.5 text-[11px] text-muted-foreground">
+    <span className="inline-flex h-5.5 items-center gap-1 rounded-sm border border-border bg-muted/50 px-2 text-xs text-muted-foreground">
       <Icon className="size-3.5" />
       <span className="whitespace-nowrap">{label}</span>
     </span>

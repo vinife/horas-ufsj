@@ -9,17 +9,17 @@ import {
 import { parseAsInteger, parseAsString, useQueryState } from "nuqs";
 import { Search } from "lucide-react";
 import { Card } from "@/components/ds/card";
-import { notify } from "@/components/ds/notification";
+import { notify } from "@/components/ds/feedback/notification";
 import {
   InternshipAdminDialog,
   type AdminInternshipRow,
   type SubmissionReviewPayload,
-} from "@/components/ds/internship-admin-dialog";
+} from "@/components/features/estagio/internship-admin-dialog";
 import {
   PaginationControls,
   useAutoPageSize,
-} from "@/components/ds/table-pagination";
-import { TableLoadingSkeleton } from "@/components/ds/table-loading-skeleton";
+} from "@/components/ds/data/table-pagination";
+import { TableLoadingSkeleton } from "@/components/ds/data/table-loading-skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import {
@@ -30,11 +30,18 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  finalizeInternshipAction,
+  getAdminInternshipsAction,
+  reviewInternshipDocumentAction,
+  reviewInternshipSubmissionAction,
+  setInternshipHoursAction,
+} from "@/app/actions/admin/internships";
+import { unwrap } from "@/lib/action-result";
 import { cn } from "@/lib/utils";
 
 type InternshipAdminCardProps = {
   title?: string;
-  endpoint?: string;
   className?: string;
 };
 
@@ -51,33 +58,13 @@ type InternshipListResponse = {
 };
 
 async function fetchInternships(
-  endpoint: string,
   search: string,
   page: number,
   pageSize: number,
 ): Promise<InternshipListResponse> {
-  const url = new URL(endpoint, window.location.origin);
-  if (search.trim()) {
-    url.searchParams.set("q", search.trim());
-  }
-  url.searchParams.set("page", String(page));
-  url.searchParams.set("pageSize", String(pageSize));
-
-  const res = await fetch(url.toString(), { credentials: "include" });
-  if (!res.ok) {
-    throw new Error("Failed to fetch internships");
-  }
-
-  const data = (await res.json()) as Partial<InternshipListResponse>;
-  return {
-    students: data.students ?? [],
-    meta: data.meta ?? {
-      totalItems: 0,
-      totalPages: 1,
-      currentPage: 1,
-      pageSize,
-    },
-  };
+  return unwrap(
+    await getAdminInternshipsAction({ q: search.trim(), page, pageSize }),
+  );
 }
 
 function formatStatus(status: AdminInternshipRow["status"]) {
@@ -97,7 +84,6 @@ function formatStatus(status: AdminInternshipRow["status"]) {
 
 export function InternshipAdminCard({
   title = "Estágios",
-  endpoint = "/api/admin/internships",
   className,
 }: InternshipAdminCardProps) {
   const [pageSize, setPageSize] = React.useState(10);
@@ -124,14 +110,14 @@ export function InternshipAdminCard({
   }, [searchValue]);
 
   const queryKey = React.useMemo(
-    () => ["admin-internships", endpoint, searchValue.trim(), currentPage, pageSize],
-    [endpoint, searchValue, currentPage, pageSize],
+    () => ["admin-internships", searchValue.trim(), currentPage, pageSize],
+    [searchValue, currentPage, pageSize],
   );
 
   const { data, isLoading, isError } = useQuery({
     queryKey,
     queryFn: () =>
-      fetchInternships(endpoint, searchValue, currentPage, pageSize),
+      fetchInternships(searchValue, currentPage, pageSize),
     placeholderData: keepPreviousData,
   });
 
@@ -185,21 +171,10 @@ export function InternshipAdminCard({
       formData.append("commentary", payload.commentary);
     }
 
-    const res = await fetch(`${endpoint}/${payload.submissionId}`, {
-      method: "PATCH",
-      credentials: "include",
-      body: formData,
-    });
-
-    if (!res.ok) {
-      const errorPayload = (await res.json().catch(() => ({}))) as {
-        error?: string;
-      };
-      throw new Error(errorPayload.error ?? "Falha ao validar estágio.");
-    }
-
-    const data = (await res.json()) as { internship: AdminInternshipRow };
-    setSelectedInternship(data.internship);
+    const internship = unwrap(
+      await reviewInternshipSubmissionAction(payload.submissionId, formData),
+    );
+    setSelectedInternship(internship);
     await refreshAfterMutation();
   };
 
@@ -210,50 +185,26 @@ export function InternshipAdminCard({
   }) => {
     if (!selectedInternship) return;
 
-    const res = await fetch(
-      `${endpoint}/${selectedInternship.id}/documents/${payload.documentId}`,
-      {
-        method: "PATCH",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          decision: payload.decision,
-          commentary: payload.commentary,
-        }),
-      },
+    const internship = unwrap(
+      await reviewInternshipDocumentAction(
+        selectedInternship.id,
+        payload.documentId,
+        { decision: payload.decision, commentary: payload.commentary },
+      ),
     );
-
-    if (!res.ok) {
-      const errorPayload = (await res.json().catch(() => ({}))) as {
-        error?: string;
-      };
-      throw new Error(errorPayload.error ?? "Falha ao validar documento.");
-    }
-
-    const data = (await res.json()) as { internship: AdminInternshipRow };
-    setSelectedInternship(data.internship);
+    setSelectedInternship(internship);
     await refreshAfterMutation();
   };
 
   const handleSetHours = async (payload: { hours: number }) => {
     if (!selectedInternship) return;
 
-    const res = await fetch(`${endpoint}/${selectedInternship.id}/hours`, {
-      method: "PATCH",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ hours: payload.hours }),
-    });
-
-    if (!res.ok) {
-      const errorPayload = (await res.json().catch(() => ({}))) as {
-        error?: string;
-      };
-      throw new Error(errorPayload.error ?? "Falha ao salvar horas.");
-    }
-
-    const data = (await res.json()) as { internship: AdminInternshipRow };
-    setSelectedInternship(data.internship);
+    const internship = unwrap(
+      await setInternshipHoursAction(selectedInternship.id, {
+        hours: payload.hours,
+      }),
+    );
+    setSelectedInternship(internship);
     await refreshAfterMutation();
   };
 
@@ -262,27 +213,12 @@ export function InternshipAdminCard({
   }) => {
     if (!selectedInternship) return;
 
-    const res = await fetch(
-      `${endpoint}/${selectedInternship.id}/finalize`,
-      {
-        method: "PATCH",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: payload.status }),
-      },
+    const internship = unwrap(
+      await finalizeInternshipAction(selectedInternship.id, {
+        status: payload.status,
+      }),
     );
-
-    if (!res.ok) {
-      const errorPayload = (await res.json().catch(() => ({}))) as {
-        error?: string;
-      };
-      throw new Error(
-        errorPayload.error ?? "Falha ao finalizar estágio.",
-      );
-    }
-
-    const data = (await res.json()) as { internship: AdminInternshipRow };
-    setSelectedInternship(data.internship);
+    setSelectedInternship(internship);
     await refreshAfterMutation();
   };
 

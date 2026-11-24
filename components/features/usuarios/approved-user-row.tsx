@@ -1,6 +1,6 @@
 "use client"
 
-import { ManagedUser } from "./users-types"
+import { ManagedUser } from "@/lib/types/users"
 
 type ApprovedUserRowProps = {
   user: ManagedUser

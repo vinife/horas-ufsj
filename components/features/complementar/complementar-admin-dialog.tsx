@@ -3,8 +3,8 @@
 import * as React from "react";
 import type { ComplementarHourType } from "@prisma/client";
 import { Save, Sparkles } from "lucide-react";
-import { notify } from "@/components/ds/notification";
-import { FileViewer } from "@/components/ds/file-viewer";
+import { notify } from "@/components/ds/feedback/notification";
+import { FileViewer } from "@/components/shared/file-viewer/file-viewer";
 import { Badge } from "@/components/ui/badge";
 import {
   Accordion,
@@ -30,7 +30,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
-import { COMPLEMENTAR_HOUR_TYPE_OPTIONS } from "@/lib/constants/complementar-hour-types";
+import {
+  COMPLEMENTAR_HOUR_TYPE_LABELS,
+  COMPLEMENTAR_HOUR_TYPE_OPTIONS,
+} from "@/lib/constants/complementar-hour-types";
 import { cn } from "@/lib/utils";
 
 type FileStatus = "PENDENTE" | "APROVADO" | "REJEITADO";
@@ -47,6 +50,7 @@ export type StudentReviewFile = {
   aiDecision?: "PENDING" | "APPROVED" | "REJECTED" | null;
   aiSuggestedTitle?: string | null;
   aiSuggestedHours?: number | null;
+  aiSuggestedHourType?: ComplementarHourType | null;
   aiFeedback?: unknown;
   complementarHourType?: ComplementarHourType | null;
 };
@@ -177,6 +181,11 @@ function getAiSuggestedTitle(file: StudentReviewFile) {
   return title?.length ? title : null;
 }
 
+function getAiSuggestedHourType(file: StudentReviewFile) {
+  if (file.aiStatus !== "COMPLETED") return null;
+  return file.aiSuggestedHourType ?? null;
+}
+
 type ReviewFormState = {
   decision: "allow" | "deny" | null;
   valuedHours: number | null;
@@ -216,7 +225,7 @@ function getInitialReviewState(file: StudentReviewFile): ReviewFormState {
     valuedHours: aiSuggestedHours !== null ? null : 0,
     commentary:
       aiDecision === "deny" ? (getAiFeedbackPlaceholder(file) ?? "") : "",
-    hourType: file.complementarHourType ?? null,
+    hourType: file.complementarHourType ?? getAiSuggestedHourType(file),
   };
 }
 
@@ -415,7 +424,6 @@ export function AdminDialog({
         // Atualiza o estado local do arquivo para refletir a avaliação
         updateFileState(file.id, (prev) => ({
           ...prev,
-          // @ts-expect-error - decision is "allow" or "deny"
           status: state.decision === "allow" ? "APROVADO" : "REJEITADO",
           hours: state.valuedHours ?? file.hours,
           feedback: finalCommentary || file.feedback,
@@ -462,7 +470,7 @@ export function AdminDialog({
         </DialogHeader>
 
         {!student || student.files.length === 0 ? (
-          <div className="rounded-md border p-4 text-sm text-muted-foreground">
+          <div className="rounded-lg border p-4 text-sm text-muted-foreground">
             Nenhum arquivo pendente.
           </div>
         ) : (
@@ -478,6 +486,7 @@ export function AdminDialog({
               const aiStatus = formatAiStatus(file.aiStatus);
               const aiSuggestedTitle = getAiSuggestedTitle(file);
               const aiHoursPlaceholder = getAiHoursPlaceholder(file);
+              const aiHourType = getAiSuggestedHourType(file);
               const state =
                 reviewStateByFileId[file.id] ?? getInitialReviewState(file);
               const isDenied = state.decision === "deny";
@@ -551,11 +560,11 @@ export function AdminDialog({
                                 className="grid grid-cols-2 gap-2 sm:gap-3"
                                 disabled={isReviewed}
                               >
-                                <label className="flex min-h-11 items-center gap-2 rounded-md border px-3 py-2 text-sm disabled:opacity-70">
+                                <label className="flex min-h-11 sm:min-h-9 items-center gap-2 rounded-md border px-3 py-2 text-sm disabled:opacity-70">
                                   <RadioGroupItem value="allow" />
                                   Aprovar
                                 </label>
-                                <label className="flex min-h-11 items-center gap-2 rounded-md border px-3 py-2 text-sm disabled:opacity-70">
+                                <label className="flex min-h-11 sm:min-h-9 items-center gap-2 rounded-md border px-3 py-2 text-sm disabled:opacity-70">
                                   <RadioGroupItem value="deny" />
                                   Negar
                                 </label>
@@ -570,7 +579,7 @@ export function AdminDialog({
                                 type="number"
                                 min={0}
                                 max={100}
-                                className="min-h-11"
+                                className="min-h-11 sm:min-h-9"
                                 inputMode="numeric"
                                 placeholder={
                                   aiHoursPlaceholder !== null
@@ -643,6 +652,16 @@ export function AdminDialog({
                                   )}
                                 </SelectContent>
                               </Select>
+                              {!isReviewed && aiHourType ? (
+                                <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                  <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                                  Sugestão da IA:{" "}
+                                  {COMPLEMENTAR_HOUR_TYPE_LABELS[aiHourType]}
+                                  {state.hourType !== aiHourType
+                                    ? " (alterado)"
+                                    : null}
+                                </span>
+                              ) : null}
                             </div>
                           ) : null}
 
@@ -660,7 +679,7 @@ export function AdminDialog({
                                   Comentario (obrigatorio se negar)
                                 </label>
                                 <textarea
-                                  className="min-h-28 w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
+                                  className="min-h-28 w-full resize-y rounded-md border border-input bg-transparent dark:bg-input/30 px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
                                   disabled={isReviewed || !isDenied}
                                   placeholder={
                                     !isReviewed &&
@@ -698,7 +717,7 @@ export function AdminDialog({
                         intent="primary"
                         disabled={isSaving || isReviewed}
                         onClick={() => handleSubmitReview(file)}
-                        className="min-h-11 w-full gap-2 sm:w-auto sm:min-w-32"
+                        className="min-h-11 sm:min-h-9 w-full gap-2 sm:w-auto sm:min-w-32"
                       >
                         {isSaving ? (
                           <>

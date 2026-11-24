@@ -1,7 +1,16 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "./styles/tokens.css";
 
 @custom-variant dark (&:is(.dark *));
+
+/* Mantém a rolagem (toque/trackpad) mas esconde a barra visual. */
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
 
 @theme inline {
   --color-background: var(--background);
@@ -40,12 +49,16 @@
   --color-card: var(--card);
   --color-status-pending: var(--status-pending);
   --color-status-pending-foreground: var(--status-pending-foreground);
+  --color-status-pending-text: var(--status-pending-text);
   --color-status-approved: var(--status-approved);
   --color-status-approved-foreground: var(--status-approved-foreground);
+  --color-status-approved-text: var(--status-approved-text);
   --color-status-denied: var(--status-denied);
   --color-status-denied-foreground: var(--status-denied-foreground);
+  --color-status-denied-text: var(--status-denied-text);
   --color-status-active: var(--status-active);
   --color-status-active-foreground: var(--status-active-foreground);
+  --color-status-active-text: var(--status-active-text);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -55,144 +68,21 @@
   --radius-4xl: calc(var(--radius) + 16px);
 }
 
-:root {
-  --radius: 0.625rem;
-
-  --background: oklch(0.97 0.01 25);
-  --foreground: oklch(0.18 0.02 25);
-
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.18 0.02 25);
-
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.18 0.02 25);
-
-  --primary: oklch(23.289% 0.02227 37.747);
-  --primary-foreground: oklch(0.98 0.01 40);
-
-  --secondary: oklch(0.97 0.01 25);
-  --secondary-foreground: oklch(23.289% 0.02227 37.747);
-
-  --muted: oklch(0.94 0.02 25);
-  --muted-foreground: oklch(0.5 0.03 25);
-
-  --accent: oklch(0.7 0.12 200);
-  --accent-foreground: oklch(0.98 0.01 200);
-
-  --destructive: oklch(37.354% 0.14569 23.603);
-  --destructive-foreground: oklch(0.98 0.01 25);
-
-  --border: oklch(0.9 0.02 25);
-  --input: oklch(0.9 0.02 25);
-  --ring: oklch(0.6 0.1 25);
-
-  --chart-1: oklch(0.6 0.22 25); /* red */
-  --chart-2: oklch(0.7 0.12 200); /* teal */
-  --chart-3: oklch(0.65 0.15 150); /* green */
-  --chart-4: oklch(0.8 0.15 85); /* amber */
-  --chart-5: oklch(0.55 0.12 260); /* muted purple (controlled) */
-
-  --sidebar: oklch(0.98 0.01 25);
-  --sidebar-foreground: oklch(0.18 0.02 25);
-
-  --sidebar-primary: oklch(0.55 0.2 25);
-  --sidebar-primary-foreground: oklch(0.98 0.01 25);
-
-  --sidebar-accent: oklch(0.92 0.02 25);
-  --sidebar-accent-foreground: oklch(0.25 0.03 25);
-
-  --sidebar-border: oklch(0.9 0.02 25);
-  --sidebar-ring: oklch(0.6 0.1 25);
-
-  --status-pending: oklch(0.85 0.12 85);
-  --status-pending-foreground: oklch(0.3 0.04 85);
-
-  --status-approved: oklch(0.7 0.15 150);
-  --status-approved-foreground: oklch(0.2 0.03 150);
-
-  --status-denied: oklch(0.6 0.22 25);
-  --status-denied-foreground: oklch(0.98 0.01 25);
-
-  --status-active: oklch(0.7 0.12 200);
-  --status-active-foreground: oklch(0.98 0.01 200);
-}
-
-.dark {
-  --radius: 0.625rem;
-
-  /* Base (warm dark) */
-  --background: oklch(0.14 0.02 25);
-  --foreground: oklch(0.95 0.01 25);
-
-  /* Surfaces */
-  --card: oklch(0.18 0.02 25);
-  --card-foreground: oklch(0.95 0.01 25);
-
-  --popover: oklch(0.18 0.02 25);
-  --popover-foreground: oklch(0.95 0.01 25);
-
-  /* Primary (your red, lifted for dark mode) */
-  --primary: oklch(65% 0.04 38);
-  --primary-foreground: oklch(98% 0.01 40);
-
-  --secondary: oklch(28% 0.03 60);
-  --secondary-foreground: oklch(95% 0.01 40);
-  /* Muted */
-  --muted: oklch(0.28 0.02 25);
-  --muted-foreground: oklch(0.7 0.02 25);
-
-  /* Accent (teal complement) */
-  --accent: oklch(0.6 0.1 200);
-  --accent-foreground: oklch(0.98 0.01 200);
-
-  /* Destructive */
-  --destructive: oklch(0.68 0.2 25);
-  --destructive-foreground: oklch(0.98 0.01 25);
-
-  /* UI elements */
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.65 0.12 25);
-
-  /* Charts */
-  --chart-1: oklch(0.65 0.2 25); /* red */
-  --chart-2: oklch(0.6 0.1 200); /* teal */
-  --chart-3: oklch(0.68 0.14 150); /* green */
-  --chart-4: oklch(0.78 0.14 85); /* amber */
-  --chart-5: oklch(0.6 0.1 260); /* subtle purple (reduced) */
-
-  /* Sidebar */
-  --sidebar: oklch(0.18 0.02 25);
-  --sidebar-foreground: oklch(0.95 0.01 25);
-
-  --sidebar-primary: oklch(0.65 0.18 25);
-  --sidebar-primary-foreground: oklch(0.98 0.01 25);
-
-  --sidebar-accent: oklch(0.28 0.02 25);
-  --sidebar-accent-foreground: oklch(0.95 0.01 25);
-
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.65 0.12 25);
-
-  /* Status */
-  --status-pending: oklch(0.78 0.14 85);
-  --status-pending-foreground: oklch(0.2 0.03 85);
-
-  --status-approved: oklch(0.68 0.16 150);
-  --status-approved-foreground: oklch(0.97 0.01 150);
-
-  --status-denied: oklch(0.7 0.2 25);
-  --status-denied-foreground: oklch(0.98 0.01 25);
-
-  --status-active: oklch(0.6 0.1 200);
-  --status-active-foreground: oklch(0.98 0.01 200);
-}
-
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
   body {
     @apply bg-background text-foreground;
+  }
+
+  /* No escuro a sombra preta some: a elevação vem de um realce de 1px no
+     topo + sombra larga. */
+  .dark [data-slot="card"],
+  .dark [data-slot="dialog-content"],
+  .dark [data-slot="dropdown-menu-content"] {
+    box-shadow:
+      inset 0 1px 0 0 oklch(1 0 0 / 4%),
+      0 8px 24px -12px oklch(0 0 0 / 60%);
   }
 }

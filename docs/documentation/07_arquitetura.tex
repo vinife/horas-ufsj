@@ -1,0 +1,159 @@
+% ---
+% Capitulo de arquitetura e desenvolvimento
+% ---
+% Requer no preâmbulo:
+%   \usepackage{tikz}
+%   \usetikzlibrary{positioning,arrows.meta}
+\chapter{Arquitetura e Desenvolvimento}
+\label{cap:desenvolvimento}
+
+Este capítulo descreve a arquitetura do sistema, a implementação de cada módulo, o fluxo de processamento das solicitações, a integração com o e-mail institucional, os mecanismos de segurança, a implantação e as principais telas desenvolvidas.
+
+\section{Visão geral da arquitetura}
+\label{sec:visao-arquitetura}
+
+O sistema segue a arquitetura baseada em serviços apresentada na \autoref{subsec:estilos-arquiteturais} e é composto por dois serviços implantados separadamente, o módulo web e o módulo de inteligência artificial, que compartilham o banco de dados PostgreSQL e se comunicam por meio de filas mantidas no Redis. A \autoref{fig:arquitetura} apresenta seus componentes e as relações entre eles.
+
+\begin{figure}[htb]
+\caption{Visão geral da arquitetura do sistema}
+\label{fig:arquitetura}
+\centering
+\begin{tikzpicture}[
+  node distance=1.2cm and 1.6cm,
+  box/.style={draw, rounded corners, align=center, minimum width=3.2cm, minimum height=1.1cm, font=\small},
+  ext/.style={box, dashed},
+  store/.style={box, fill=gray!15},
+  seta/.style={-{Stealth[length=2.2mm]}, thick},
+  rot/.style={font=\scriptsize, align=center}
+]
+\node[box] (usuarios) {Usuários\\(discentes e professores)};
+\node[box, below=of usuarios] (web) {Módulo web\\Next.js / TypeScript};
+\node[store, below left=1.4cm and 0.6cm of web] (db) {PostgreSQL};
+\node[store, below right=1.4cm and 0.6cm of web] (redis) {Redis\\(filas BullMQ)};
+\node[box, below=1.4cm of redis] (worker) {Módulo de IA\\\textit{worker} Python};
+\node[ext, right=of worker] (gemini) {Google\\Gemini API};
+% [IMPORTACAO-EMAIL-REMOVIDO] original: {Gmail API\\(caixas das modalidades)}
+\node[ext, right=2.2cm of web] (gmail) {Gmail API\\(envio de avisos)};
+
+\draw[seta] (usuarios) -- node[rot, right] {HTTPS} (web);
+\draw[seta] (web) -- node[rot, left] {Prisma} (db);
+\draw[seta] (web) -- node[rot, right] {enfileira\\tarefas} (redis);
+\draw[seta] (redis) -- node[rot, right] {consome\\tarefas} (worker);
+\draw[seta] (worker) -- node[rot, above] {documentos} (gemini);
+\draw[seta] (worker) -| node[rot, pos=0.25, below] {grava resultados} (db);
+% [IMPORTACAO-EMAIL-REMOVIDO] original: \draw[seta] (gmail) -- node[rot, above] {mensagens\\e anexos} (web);
+\draw[seta] (web) -- node[rot, above] {avisos por\\e-mail} (gmail);
+\end{tikzpicture}
+\end{figure}
+
+A escolha desse estilo considerou o porte do sistema e o fato de ser desenvolvido por uma única pessoa. Separar o processamento dos documentos em um serviço próprio permite utilizar Python, linguagem com amplo suporte às bibliotecas de IA, e isola as tarefas demoradas da interface. Por outro lado, o compartilhamento do banco de dados evita a complexidade de manter dados sincronizados entre serviços, que seria exigida em uma arquitetura de microsserviços \cite{richards2020}.
+
+\section{Módulo web}
+\label{sec:modulo-web}
+
+O módulo web concentra a interface dos três perfis de usuário e a lógica de negócio do sistema. As páginas são construídas com componentes React, e as operações que acessam o banco de dados são executadas no servidor do Next.js por meio de \textit{Server Actions}, funções assíncronas executadas no servidor e chamadas diretamente pelos componentes da interface, sem a necessidade de definir uma rota HTTP para cada operação \cite{nextjs}. Cada ação verifica a sessão e o perfil do usuário, valida os dados recebidos e delega a operação a uma camada de serviços, que concentra as regras de negócio e é compartilhada entre as ações. Rotas HTTP convencionais (\textit{Route Handlers}) foram mantidas apenas onde as \textit{Server Actions} não se aplicam: o retorno do provedor de autenticação, o acesso aos arquivos armazenados e o envio de documentos, no qual o cliente acompanha o progresso da transferência. Os dados recebidos da interface são validados com esquemas Zod antes de qualquer gravação (RNF06), e o acesso ao banco é feito pelo cliente tipado gerado pelo Prisma a partir do esquema apresentado na \autoref{sec:modelagem-dados}.
+
+Na interface do professor, o documento enviado é exibido ao lado das informações extraídas, o que permite conferir cada campo sem alternar entre telas (RF07). Os documentos enviados são armazenados no Google Drive, por meio da Google Drive API, e o banco de dados guarda apenas o identificador e o endereço de cada arquivo \cite{googledrive}.
+
+\section{Módulo de inteligência artificial}
+\label{sec:modulo-ia}
+
+O módulo de IA é um \textit{worker} em Python que consome as tarefas da fila de processamento por meio da biblioteca BullMQ para Python, processando uma tarefa por vez. Para cada tarefa, o \textit{worker} obtém o documento da solicitação e o envia ao modelo Gemini 2.5 Flash da API Gemini, junto com instruções que descrevem as informações a extrair e um esquema que define o formato estruturado da resposta \cite{gemini}. O resultado é gravado no banco de dados, e a solicitação passa a estar disponível para análise do professor.
+
+As regras das instruções normativas do curso, incluindo a tabela de categorias de atividades complementares, são enviadas ao modelo como instrução de sistema. A cada documento, o \textit{worker} acrescenta um contexto obtido do banco de dados, considerado confiável: a modalidade da solicitação, o nome do discente, o título informado e, no caso da extensão, o projeto e o seu coordenador. A partir desses dados, o modelo transcreve o texto do documento, verifica se ele é um comprovante legível e assinado, confere se o nome do discente corresponde ao informado, identifica o emissor, o período e a carga horária, sugere a categoria da atividade complementar e emite um parecer, acompanhado das justificativas e de um grau de confiança. Os campos que não constam no documento podem ser retornados como nulos, e as propriedades do esquema são ordenadas de modo que as evidências sejam registradas antes do parecer. Caso a resposta estruturada não seja obtida, o \textit{worker} solicita apenas a transcrição do documento e repete a análise sobre o texto transcrito.
+
+O módulo de IA processa apenas os comprovantes de atividades complementares e os certificados de extensão. Os documentos de estágio não são enviados ao modelo por uma decisão de projeto baseada na LGPD \cite{lgpd2018}: o Termo de Compromisso, o Plano de Atividades, os termos aditivos e os relatórios reúnem, além dos dados do discente, dados de terceiros, como o supervisor e a empresa concedente, e informações contratuais do estágio, o que tornaria o envio desses documentos a um serviço externo um tratamento de dados mais amplo do que o necessário para a finalidade de triagem. Como esses documentos já são analisados e assinados individualmente pela coordenação de estágio, o ganho com a extração automática não justificaria esse tratamento adicional, e os dados do estágio são preenchidos pelo próprio professor ao aprovar o termo (RNF05).
+
+\section{Fluxo de processamento}
+\label{sec:fluxo-processamento}
+
+O processamento de uma solicitação segue as etapas abaixo:
+
+\begin{enumerate}
+  % [IMPORTACAO-EMAIL-REMOVIDO] retirado "ou pela importação de um e-mail" no item abaixo
+  \item a solicitação é criada pelo discente e registrada no banco com a situação \textit{aguardando processamento};
+  \item o módulo web adiciona à fila uma tarefa contendo o identificador da solicitação;
+  \item o \textit{worker} consome a tarefa, extrai as informações dos documentos e grava o resultado, alterando a situação para \textit{aguardando análise};
+  \item o professor revisa as informações e registra sua decisão, que fica visível para o discente.
+\end{enumerate}
+
+Como a tarefa carrega apenas o identificador da solicitação, os dados permanecem no banco compartilhado, e a fila serve somente para coordenar o trabalho entre os módulos. Em caso de falha, como indisponibilidade temporária da API, o BullMQ executa novas tentativas automaticamente \cite{bullmq}, atendendo ao RNF03. Cada tarefa é executada até três vezes, com intervalo exponencial entre as tentativas, a partir de cinco segundos. Se todas falharem, a solicitação permanece com o processamento marcado como falho e o registro da falha é mantido no Redis para diagnóstico; a solicitação continua pendente e pode ser analisada pelo professor sem a sugestão da IA, de modo que nenhuma solicitação é perdida.
+
+A \autoref{fig:sequencia-processamento} detalha esse fluxo para o envio de um certificado: o arquivo é armazenado no Google Drive, o registro é criado no banco e a tarefa é enfileirada; em seguida, o \textit{worker} obtém o arquivo, solicita a análise à API Gemini e grava a sugestão, que o professor consulta no painel de revisão antes de registrar a decisão final.
+
+\begin{figure}[htb]
+\caption{Diagrama de sequência da submissão e triagem de um certificado}
+\label{fig:sequencia-processamento}
+\centering
+\includegraphics[width=\textwidth,height=0.8\textheight,keepaspectratio]{files/02-sequencia-submissao-triagem.png}
+\end{figure}
+
+A \autoref{fig:estados-certificado} apresenta os estados de um certificado. Enquanto a solicitação está pendente, o campo \textit{aiStatus} acompanha o processamento pelo módulo de IA, que pode ser refeito em caso de falha. A sugestão do modelo, registrada em \textit{aiDecision}, é independente da situação final: a aprovação ou a rejeição cabe sempre ao professor, que pode acatar ou sobrepor a sugestão (RN10).
+
+\begin{figure}[htb]
+\caption{Diagrama de estados de um certificado}
+\label{fig:estados-certificado}
+\centering
+\includegraphics[width=\textwidth,height=0.7\textheight,keepaspectratio]{files/03-estados-certificado.png}
+\end{figure}
+
+O estágio segue um ciclo de vida próprio, representado na \autoref{fig:estados-estagio}. O estágio começa pendente com a submissão do Termo de Compromisso pelo discente e passa a ativo quando a coordenação aprova a submissão inicial, ou é rejeitado. Durante a vigência, cada renovação gera uma nova submissão vinculada ao mesmo estágio, e o ciclo termina com a conclusão no prazo ou com o encerramento antecipado, conforme os fluxos da Instrução Normativa nº 04/2025.
+
+\begin{figure}[htb]
+\caption{Diagrama de estados de um estágio}
+\label{fig:estados-estagio}
+\centering
+\includegraphics[width=0.85\textwidth,height=0.6\textheight,keepaspectratio]{files/04-estados-estagio.png}
+\end{figure}
+
+\section{Notificações por e-mail}
+\label{sec:integracao-email}
+
+Os avisos por e-mail são enviados a partir de uma conta institucional por meio da Gmail API \cite{gmailapi}. O sistema utiliza uma conta de serviço do Google Cloud com delegação de domínio, autorizada apenas a enviar mensagens em nome do endereço remetente, de modo que nenhuma senha de e-mail é armazenada. As mensagens não são enviadas no momento da operação que as originou: cada aviso é adicionado a uma fila própria do BullMQ e enviado por um consumidor executado no mesmo processo do servidor Next.js, com até três tentativas em caso de falha. Assim, uma indisponibilidade da Gmail API não impede a conclusão da operação que gerou o aviso (RNF07).
+
+Os avisos imediatos são disparados pelas próprias operações do sistema: as decisões sobre as solicitações do discente (RF17), a conclusão da carga horária exigida em cada modalidade (RF18) e o cadastro de um projeto de extensão, que gera um aviso ao coordenador indicado (RF19). Os demais avisos são agendados na mesma fila: em dias úteis, às 8 horas, cada professor recebe um resumo com as novas solicitações pendentes de suas modalidades, e o administrador, as novas solicitações de acesso (RF20); diariamente, no mesmo horário, o sistema verifica os prazos de estágio e avisa o discente sobre a abertura da janela do Termo Aditivo e a entrega do relatório parcial (RF21). Para evitar avisos repetidos, o sistema registra no banco o momento do último resumo enviado a cada professor e os lembretes de prazo já enviados a cada estágio.
+
+% [IMPORTACAO-EMAIL-REMOVIDO] seção renomeada (era "Integração com o e-mail institucional"). Se a importação das caixas de e-mail for implementada,
+% descrever aqui: gatilho da leitura, identificação do discente, tratamento de duplicidade e de respostas na mesma conversa.
+
+\section{Segurança e controle de acesso}
+\label{sec:seguranca}
+
+A autenticação é delegada a provedores externos, de modo que o sistema não armazena senhas. O usuário pode entrar com a conta institucional, validada pelo serviço de autenticação centralizada (CAS) da UFSJ, ou com uma conta Google, por meio do protocolo OpenID Connect. Após a validação, o sistema cria uma sessão própria, armazenada no Redis com prazo de expiração, e envia ao navegador apenas um identificador aleatório, em um \textit{cookie} inacessível a scripts. Somente endereços de e-mail institucionais são aceitos, e o perfil do usuário é definido a partir do endereço: discentes têm o acesso liberado no primeiro login, enquanto professores começam com o acesso pendente, que precisa ser aprovado por um administrador (RF10). As permissões são definidas pelo perfil do usuário e verificadas no servidor no início de cada operação: discentes acessam apenas as próprias solicitações, e cada professor, apenas as solicitações das modalidades sob sua responsabilidade (RNF04). As credenciais de acesso ao banco de dados, ao Redis e às APIs do Google são fornecidas por variáveis de ambiente e não constam no código-fonte (RNF05).
+
+\section{Implantação}
+\label{sec:implantacao}
+
+O sistema é executado em contêineres Docker, orquestrados pelo Docker Compose, conforme a \autoref{fig:implantacao}. São definidos três contêineres: o módulo web, construído a partir da aplicação Next.js e exposto na porta 3000; o banco de dados PostgreSQL 16; e o Redis 7, que mantém as filas do BullMQ. Os dados do banco e do Redis são mantidos em volumes persistentes, preservados entre reinicializações, e as credenciais de acesso ao banco, ao Redis e às APIs do Google são fornecidas por variáveis de ambiente (RNF05). Os consumidores das filas de e-mail e os agendamentos dos avisos periódicos são iniciados junto com o servidor Next.js, no mesmo contêiner, sem exigir um processo adicional. O módulo de IA é executado separadamente e se conecta ao Redis e ao PostgreSQL para consumir as tarefas e gravar os resultados.
+
+\begin{figure}[htb]
+\caption{Diagrama de implantação do sistema}
+\label{fig:implantacao}
+\centering
+\includegraphics[width=0.9\textwidth,height=0.6\textheight,keepaspectratio]{files/07-implantacao-docker.png}
+\end{figure}
+
+\section{Telas do sistema}
+\label{sec:telas}
+
+As Figuras~\ref{fig:tela-discente} e~\ref{fig:tela-professor} apresentam as principais telas do sistema, cada uma exibida em um computador, à esquerda, e em um celular, à direita. A interface se adapta à largura da tela, o que permite o uso do sistema também em dispositivos móveis (RNF01).
+
+A \autoref{fig:tela-discente} mostra a tela de atividades complementares do discente. No topo, as abas dão acesso às três modalidades, e o quadro de horas aprovadas indica quanto falta para completar a carga horária exigida (RF04). Abaixo, o discente envia novos comprovantes arrastando os arquivos ou selecionando-os, e a lista de envios mostra a situação de cada um, aprovado ou rejeitado (RF03). No celular, as abas das demais modalidades são reduzidas às suas iniciais, e os nomes longos de arquivos são abreviados.
+
+\begin{figure}[htb]
+\caption{Tela de envio e acompanhamento de atividades complementares do discente}
+\label{fig:tela-discente}
+\centering
+\includegraphics[height=7.5cm,keepaspectratio]{files/tela-discente-desktop.png}\hfill
+\includegraphics[height=7.5cm,keepaspectratio]{files/tela-discente-celular.png}
+\end{figure}
+
+A \autoref{fig:tela-professor} mostra o painel do professor responsável pelas atividades complementares. As abas indicam a quantidade de itens pendentes em cada modalidade sob sua responsabilidade e, na aba de usuários, as solicitações de acesso pendentes (RF16). A lista reúne os discentes com comprovantes enviados e pode ser filtrada pelo nome ou e-mail e pela situação, entre pendentes, revisados ou todos (RF06). Para cada discente, a coluna de situação indica a quantidade de comprovantes aguardando análise, e a coluna de prazo considera o comprovante pendente mais antigo, cuja análise deve ocorrer em até 15 dias após o envio, destacando os casos em que esse prazo já venceu. A partir dessa lista, o professor acessa os comprovantes de cada discente para revisá-los. 
+
+\begin{figure}[htb]
+\caption{Painel do professor com a lista de solicitações de atividades complementares}
+\label{fig:tela-professor}
+\centering
+\includegraphics[height=7.5cm,keepaspectratio]{files/tela-professor-desktop.png}\hfill
+\includegraphics[height=7.5cm,keepaspectratio]{files/tela-professor-celular.png}
+\end{figure}

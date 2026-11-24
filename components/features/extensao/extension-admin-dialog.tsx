@@ -2,6 +2,11 @@
 
 import * as React from "react";
 import {
+  reviewExtensionCertificateAction,
+  reviewExtensionProjectAction,
+} from "@/app/actions/admin/extensions";
+import { unwrap } from "@/lib/action-result";
+import {
   Building2,
   Mail,
   MessageSquareWarning,
@@ -9,8 +14,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ds/button";
-import { FileViewer } from "@/components/ds/file-viewer";
-import { notify } from "@/components/ds/notification";
+import { FileViewer } from "@/components/shared/file-viewer/file-viewer";
+import { notify } from "@/components/ds/feedback/notification";
 import { Badge } from "@/components/ui/badge";
 import {
   Accordion,
@@ -182,23 +187,13 @@ export function ExtensionAdminDialog({
 
     setIsSaving(true);
     try {
-      const res = await fetch(`/api/admin/extensions/${project.id}`, {
-        method: "PATCH",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const updated = unwrap(
+        await reviewExtensionProjectAction(project.id, {
           decision: reviewState.decision,
           commentary: commentary || undefined,
         }),
-      });
-      const data = (await res.json().catch(() => null)) as {
-        project?: AdminExtensionProjectPayload;
-        error?: string;
-      } | null;
-      if (!res.ok) {
-        throw new Error(data?.error ?? "Falha ao salvar avaliação.");
-      }
-      if (data?.project) updateStudentProject(data.project);
+      );
+      updateStudentProject(updated);
       setReviewState(EMPTY_REVIEW_STATE);
       notify.success(
         reviewState.decision === "allow"
@@ -249,27 +244,14 @@ export function ExtensionAdminDialog({
 
     setIsSaving(true);
     try {
-      const res = await fetch(
-        `/api/admin/extensions/${project.id}/certificate`,
-        {
-          method: "PATCH",
-          credentials: "include",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            decision: reviewState.decision,
-            hours: reviewState.decision === "allow" ? hours : 0,
-            commentary: commentary || undefined,
-          }),
-        },
+      const updated = unwrap(
+        await reviewExtensionCertificateAction(project.id, {
+          decision: reviewState.decision,
+          hours: reviewState.decision === "allow" ? hours : 0,
+          commentary: commentary || undefined,
+        }),
       );
-      const data = (await res.json().catch(() => null)) as {
-        project?: AdminExtensionProjectPayload;
-        error?: string;
-      } | null;
-      if (!res.ok) {
-        throw new Error(data?.error ?? "Falha ao salvar avaliação.");
-      }
-      if (data?.project) updateStudentProject(data.project);
+      updateStudentProject(updated);
       setReviewState(EMPTY_REVIEW_STATE);
       notify.success(
         reviewState.decision === "allow"
@@ -304,7 +286,7 @@ export function ExtensionAdminDialog({
         </DialogHeader>
 
         {!student || student.projects.length === 0 ? (
-          <div className="rounded-md border p-4 text-sm text-muted-foreground">
+          <div className="rounded-lg border p-4 text-sm text-muted-foreground">
             Nenhum projeto cadastrado.
           </div>
         ) : (
@@ -342,7 +324,7 @@ export function ExtensionAdminDialog({
                         )}
                       >
                         <div className="grid gap-4">
-                          <div className="grid gap-3 rounded-md border bg-muted/30 p-3">
+                          <div className="grid gap-3 rounded-lg border bg-muted/30 p-3">
                             <InfoRow
                               icon={Building2}
                               label="Coordenador"
@@ -380,11 +362,11 @@ export function ExtensionAdminDialog({
                                   }}
                                   className="grid grid-cols-2 gap-2 sm:gap-3"
                                 >
-                                  <label className="flex min-h-11 items-center gap-2 rounded-md border px-3 py-2 text-sm">
+                                  <label className="flex min-h-11 sm:min-h-9 items-center gap-2 rounded-md border px-3 py-2 text-sm">
                                     <RadioGroupItem value="allow" />
                                     Aprovar
                                   </label>
-                                  <label className="flex min-h-11 items-center gap-2 rounded-md border px-3 py-2 text-sm">
+                                  <label className="flex min-h-11 sm:min-h-9 items-center gap-2 rounded-md border px-3 py-2 text-sm">
                                     <RadioGroupItem value="deny" />
                                     Negar
                                   </label>
@@ -441,11 +423,11 @@ export function ExtensionAdminDialog({
                                   }}
                                   className="grid grid-cols-2 gap-2 sm:gap-3"
                                 >
-                                  <label className="flex min-h-11 items-center gap-2 rounded-md border px-3 py-2 text-sm">
+                                  <label className="flex min-h-11 sm:min-h-9 items-center gap-2 rounded-md border px-3 py-2 text-sm">
                                     <RadioGroupItem value="allow" />
                                     Aprovar
                                   </label>
-                                  <label className="flex min-h-11 items-center gap-2 rounded-md border px-3 py-2 text-sm">
+                                  <label className="flex min-h-11 sm:min-h-9 items-center gap-2 rounded-md border px-3 py-2 text-sm">
                                     <RadioGroupItem value="deny" />
                                     Negar
                                   </label>
@@ -461,7 +443,7 @@ export function ExtensionAdminDialog({
                                     type="number"
                                     min={0}
                                     inputMode="numeric"
-                                    className="min-h-11 w-32"
+                                    className="min-h-11 sm:min-h-9 w-32"
                                     value={reviewState.hours}
                                     onChange={(event) =>
                                       setReviewState((prev) => ({
@@ -561,7 +543,7 @@ export function ExtensionAdminDialog({
                                 ? handleReviewProposal(project)
                                 : handleReviewCertificate(project)
                             }
-                            className="min-h-11 w-full gap-2 sm:w-auto sm:min-w-32"
+                            className="min-h-11 sm:min-h-9 w-full gap-2 sm:w-auto sm:min-w-32"
                           >
                             {isSaving ? (
                               <>

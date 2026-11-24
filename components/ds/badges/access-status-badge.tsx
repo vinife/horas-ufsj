@@ -1,5 +1,5 @@
 import { CircleDot, UserCheck, UserX } from "lucide-react";
-import { ManagedAccessStatus } from "./users-types";
+import { ManagedAccessStatus } from "@/lib/types/users";
 
 type AccessStatusBadgeProps = {
   status: ManagedAccessStatus;
@@ -12,17 +12,17 @@ const STATUS_META: Record<
 > = {
   PENDING: {
     label: "Pendente",
-    className: "text-status-pending",
+    className: "text-status-pending-text",
     icon: CircleDot,
   },
   REJECTED: {
     label: "Rejeitado",
-    className: "text-status-denied",
+    className: "text-status-denied-text",
     icon: UserX,
   },
   APPROVED: {
     label: "Aprovado",
-    className: "text-status-approved",
+    className: "text-status-approved-text",
     icon: UserCheck,
   },
 };

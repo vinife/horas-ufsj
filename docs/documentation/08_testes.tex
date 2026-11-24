@@ -1,0 +1,72 @@
+% ---
+% Capitulo de testes e resultados
+% ---
+% ATENÇÃO: os trechos entre colchetes devem ser preenchidos com os dados
+% reais da avaliação. Não publique valores estimados.
+\chapter{Testes e Resultados}
+\label{cap:resultados}
+
+Este capítulo apresenta os resultados da avaliação descrita na \autoref{sec:avaliacao}, organizada em três frentes: o atendimento aos requisitos, a qualidade da extração de dados realizada pelo módulo de inteligência artificial e a validação com os professores responsáveis.
+
+\section{Testes funcionais}
+\label{sec:testes-funcionais}
+
+Cada requisito funcional do \autoref{cap:requisitos} foi verificado por meio de cenários de teste executados manualmente no sistema, simulando as ações de cada perfil de usuário. De forma complementar, as regras mais sensíveis do servidor são verificadas por 24 testes automatizados, escritos com o executor de testes do Bun, todos aprovados na versão avaliada. Esses testes cobrem os controles de autorização, verificando que requisições sem sessão ou com sessão expirada são recusadas, que discentes e professores não acessam as operações do outro perfil e que professores sem a permissão da modalidade ou ainda não aprovados são bloqueados (RNF04). Também cobrem o cálculo das horas aprovadas e a detecção da carga horária concluída em cada modalidade (RF18 e RN13) e o cálculo dos lembretes de prazo de estágio, como a janela do Termo Aditivo e os relatórios parciais semestrais (RF14 e RF21). O \autoref{quadro:testes-funcionais} resume os resultados.
+
+\begin{quadro}[htb]
+\caption{Resultados dos testes funcionais}
+\label{quadro:testes-funcionais}
+\centering
+\small
+\begin{tabular}{|p{1.4cm}|p{9.4cm}|p{3cm}|}
+\hline
+\textbf{Requisito} & \textbf{Cenário testado} & \textbf{Resultado} \\ \hline
+RF02 & Discente cria solicitação de atividade complementar anexando um certificado em PDF & [Atendido] \\ \hline
+RF09 & Professor devolve solicitação sem justificativa e o sistema impede a ação & [Atendido] \\ \hline
+RF12 & Documento enviado é processado e as informações extraídas aparecem para o professor & [Atendido] \\ \hline
+% [IMPORTACAO-EMAIL-REMOVIDO]
+% RF13 & Mensagem recebida na caixa de e-mail da modalidade gera uma solicitação no sistema & [Não implementado] [?] \\ \hline
+RF13 & Professor tenta aprovar um certificado cujas horas ultrapassam o limite da categoria e o sistema impede a aprovação & [Atendido parcialmente: ver limitações] [?] \\ \hline
+[...] & [Demais requisitos] & [...] \\ \hline
+\end{tabular}
+\end{quadro}
+
+[Comentar os requisitos atendidos parcialmente ou não atendidos, se houver, e o motivo.]
+
+\section{Avaliação da extração de dados}
+\label{sec:avaliacao-extracao}
+
+Para avaliar o módulo de inteligência artificial, foi montada uma amostra de [N] documentos, sendo [n1] de atividades complementares e [n2] de extensão, [obtidos de ... / criados para teste], com os dados pessoais [anonimizados/tratados conforme a LGPD]. Para cada documento, os valores corretos de cada campo foram registrados manualmente e comparados às informações extraídas pelo sistema. A taxa de acerto de cada campo foi calculada pela razão entre o número de extrações corretas e o total de documentos em que o campo estava presente. Os documentos de estágio não fazem parte da amostra, pois não são processados pelo módulo de IA, conforme a \autoref{sec:modulo-ia}.
+
+\begin{table}[htb]
+\caption{Taxa de acerto da extração por campo}
+\label{tab:acerto-extracao}
+\centering
+\begin{tabular}{lccc}
+\hline
+\textbf{Campo} & \textbf{Acertos} & \textbf{Total} & \textbf{Taxa de acerto} \\ \hline
+Nome do discente & [ ] & [ ] & [ ]\% \\
+Carga horária & [ ] & [ ] & [ ]\% \\
+Data ou período & [ ] & [ ] & [ ]\% \\
+Instituição emissora & [ ] & [ ] & [ ]\% \\
+Tipo de atividade & [ ] & [ ] & [ ]\% \\ \hline
+\textbf{Total} & [ ] & [ ] & [ ]\% \\ \hline
+\end{tabular}
+\end{table}
+
+[Analisar os resultados da \autoref{tab:acerto-extracao}: quais campos tiveram melhor e pior desempenho e quais tipos de erro ocorreram, como documentos digitalizados com baixa qualidade, carga horária ausente ou expressa de forma incomum, nomes abreviados ou datas em formatos diferentes.]
+
+[Opcional: o tempo médio de processamento de cada documento foi de [X] segundos, medido do enfileiramento até a conclusão da tarefa.]
+
+\section{Validação com os interessados}
+\label{sec:validacao-interessados}
+
+O sistema foi apresentado a [professores responsáveis / coordenação] em [data ou período], por meio de [demonstração, uso acompanhado, questionário]. [Descrever o retorno recebido: pontos positivos, dificuldades encontradas e sugestões de melhoria, indicando quais foram incorporadas ao sistema.]
+
+\section{Discussão}
+% [IMPORTACAO-EMAIL-REMOVIDO] no parágrafo abaixo foi retirado "e a importação das mensagens de e-mail" (e "reúnem" virou "reúne")
+\label{sec:discussao}
+
+Os resultados indicam que o sistema [atende/atende parcialmente] aos problemas identificados no \autoref{cap:analise-contexto}. O registro estruturado das solicitações reúne em um único local informações antes dispersas (P3), e o acompanhamento pelo discente amplia a transparência do processo (P6). Quanto à leitura dos documentos (P1), a taxa de acerto de [X]\% mostra que a extração automática [reduz significativamente / reduz parcialmente] o trabalho de localizar e transcrever informações, embora a revisão do professor continue necessária, como previsto na RN10.
+
+[Discutir os problemas não tratados ou tratados apenas em parte, relacionando-os às limitações apresentadas no \autoref{cap:conclusao}.]

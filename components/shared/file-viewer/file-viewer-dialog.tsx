@@ -1,6 +1,6 @@
 "use client";
 
-import { FileViewer } from "@/components/ds/file-viewer";
+import { FileViewer } from "@/components/shared/file-viewer/file-viewer";
 import {
   Dialog,
   DialogContent,

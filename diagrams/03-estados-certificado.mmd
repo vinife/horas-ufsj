@@ -1,0 +1,32 @@
+---
+config:
+  theme: default
+---
+stateDiagram-v2
+    [*] --> PENDING : Certificado criado
+
+    state PENDING {
+        Queued : aiStatus QUEUED
+        Processing : aiStatus PROCESSING
+        Completed : aiStatus COMPLETED
+        Failed : aiStatus FAILED
+
+        [*] --> Queued
+        Queued --> Processing : Worker inicia análise
+        Processing --> Completed : Gemini retorna resultado
+        Processing --> Failed : Erro no processamento
+        Failed --> Queued : Reprocessamento (retry)
+    }
+
+    PENDING --> APPROVED : Professor aprova (considera aiDecision)
+    PENDING --> REJECTED : Professor rejeita
+
+    APPROVED --> [*]
+    REJECTED --> [*]
+
+    note right of PENDING
+        aiDecision (sugestão da IA) é
+        independente do status final:
+        o professor sempre pode sobrepor
+        a sugestão do modelo.
+    end note

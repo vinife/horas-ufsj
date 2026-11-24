@@ -10,15 +10,15 @@ import {
 import { parseAsInteger, parseAsString, useQueryState } from "nuqs";
 import { ChevronDown, ChevronUp, Search } from "lucide-react";
 import { Card } from "@/components/ds/card";
-import { DeadlineIndicator } from "@/components/ds/deadline-indicator";
-import { AdminDialog, type StudentReview } from "@/components/ds/admindialog";
-import { notify } from "@/components/ds/notification";
-import { StatusBadge } from "@/components/ds/status-badge";
+import { DeadlineIndicator } from "@/components/ds/feedback/deadline-indicator";
+import { AdminDialog, type StudentReview } from "@/components/features/complementar/complementar-admin-dialog";
+import { notify } from "@/components/ds/feedback/notification";
+import { StatusBadge } from "@/components/ds/badges/status-badge";
 import {
   PaginationControls,
   useAutoPageSize,
-} from "@/components/ds/table-pagination";
-import { TableLoadingSkeleton } from "@/components/ds/table-loading-skeleton";
+} from "@/components/ds/data/table-pagination";
+import { TableLoadingSkeleton } from "@/components/ds/data/table-loading-skeleton";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
@@ -29,6 +29,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  getAdminUploadsAction,
+  reviewCertificateAction,
+} from "@/app/actions/admin/uploads";
+import { unwrap } from "@/lib/action-result";
 import { cn } from "@/lib/utils";
 
 type SortBy = "deadline" | "name" | "email";
@@ -52,7 +57,6 @@ type StudentReviewRow = StudentReview & {
 
 type AdminCardProps = {
   title?: string;
-  endpoint?: string;
   uploadType: "complementar" | "extensao";
   className?: string;
   onApprove?: (id: string) => void | Promise<void>;
@@ -72,7 +76,6 @@ type AdminUploadResponse = {
 };
 
 async function fetchFiles(
-  endpoint: string,
   search: string,
   page: number,
   pageSize: number,
@@ -80,31 +83,16 @@ async function fetchFiles(
   sortDir: SortDir,
   statusFilter: StatusFilter,
 ): Promise<AdminUploadResponse> {
-  const url = new URL(endpoint, window.location.origin);
-  if (search.trim()) {
-    url.searchParams.set("q", search.trim());
-  }
-  url.searchParams.set("page", String(page));
-  url.searchParams.set("pageSize", String(pageSize));
-  url.searchParams.set("sortBy", sortBy);
-  url.searchParams.set("sortDir", sortDir);
-  url.searchParams.set("statusFilter", statusFilter);
-
-  const res = await fetch(url.toString(), { credentials: "include" });
-  if (!res.ok) {
-    throw new Error("Failed to fetch files");
-  }
-
-  const data = (await res.json()) as Partial<AdminUploadResponse>;
-  return {
-    students: data.students ?? [],
-    meta: data.meta ?? {
-      totalItems: 0,
-      totalPages: 1,
-      currentPage: 1,
+  return unwrap(
+    await getAdminUploadsAction({
+      q: search.trim(),
+      page,
       pageSize,
-    },
-  };
+      sortBy,
+      sortDir,
+      statusFilter,
+    }),
+  );
 }
 
 function toSortBy(value: string): SortBy {
@@ -127,7 +115,6 @@ function toStatusFilter(value: string): StatusFilter {
 
 export function AdminCard({
   title = "Comprovantes enviados",
-  endpoint = "/api/admin/uploads",
   uploadType,
   className,
   onApprove,
@@ -175,7 +162,6 @@ export function AdminCard({
   const queryKey = React.useMemo(
     () => [
       "admin-uploads",
-      endpoint,
       searchValue.trim(),
       currentPage,
       pageSize,
@@ -184,7 +170,6 @@ export function AdminCard({
       statusFilter,
     ],
     [
-      endpoint,
       searchValue,
       currentPage,
       pageSize,
@@ -198,7 +183,6 @@ export function AdminCard({
     queryKey,
     queryFn: () =>
       fetchFiles(
-        endpoint,
         searchValue,
         currentPage,
         pageSize,
@@ -306,27 +290,14 @@ export function AdminCard({
     commentary?: string;
     complementarHourType?: ComplementarHourType;
   }) => {
-    const reviewEndpoint = `${endpoint}/${payload.id}`;
-    const res = await fetch(reviewEndpoint, {
-      method: "PATCH",
-      credentials: "include",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
+    unwrap(
+      await reviewCertificateAction(payload.id, {
         decision: payload.decision,
         hours: payload.hours,
         commentary: payload.commentary,
         complementarHourType: payload.complementarHourType,
       }),
-    });
-
-    if (!res.ok) {
-      const errorPayload = (await res.json().catch(() => ({}))) as {
-        error?: string;
-      };
-      throw new Error(errorPayload.error ?? "Falha ao validar certificado.");
-    }
+    );
 
     await queryClient.invalidateQueries({ queryKey });
     await queryClient.invalidateQueries({
@@ -371,6 +342,8 @@ export function AdminCard({
           </button>
         </form>
 
+        {/* No mobile os filtros viram um controle segmentado: o círculo do
+            rádio fica só para leitores de tela e a opção marcada é destacada. */}
         <RadioGroup
           value={statusFilter}
           onValueChange={(value) => {
@@ -380,16 +353,16 @@ export function AdminCard({
           }}
           className="mx-auto -mt-3 grid w-full sm:max-w-md grid-cols-3 gap-2"
         >
-          <label className="flex items-center justify-center gap-2 rounded-md border px-3 py-2 text-sm">
-            <RadioGroupItem value="pending" />
+          <label className="flex min-w-0 cursor-pointer items-center justify-center gap-2 rounded-md border px-1.5 py-2 text-sm sm:px-3 max-sm:has-[[data-state=checked]]:border-primary max-sm:has-[[data-state=checked]]:bg-muted max-sm:has-[[data-state=checked]]:font-medium">
+            <RadioGroupItem value="pending" className="max-sm:sr-only" />
             Pendentes
           </label>
-          <label className="flex items-center justify-center gap-2 rounded-md border px-3 py-2 text-sm">
-            <RadioGroupItem value="reviewed" />
+          <label className="flex min-w-0 cursor-pointer items-center justify-center gap-2 rounded-md border px-1.5 py-2 text-sm sm:px-3 max-sm:has-[[data-state=checked]]:border-primary max-sm:has-[[data-state=checked]]:bg-muted max-sm:has-[[data-state=checked]]:font-medium">
+            <RadioGroupItem value="reviewed" className="max-sm:sr-only" />
             Revisados
           </label>
-          <label className="flex items-center justify-center gap-2 rounded-md border px-3 py-2 text-sm">
-            <RadioGroupItem value="all" />
+          <label className="flex min-w-0 cursor-pointer items-center justify-center gap-2 rounded-md border px-1.5 py-2 text-sm sm:px-3 max-sm:has-[[data-state=checked]]:border-primary max-sm:has-[[data-state=checked]]:bg-muted max-sm:has-[[data-state=checked]]:font-medium">
+            <RadioGroupItem value="all" className="max-sm:sr-only" />
             Todos
           </label>
         </RadioGroup>
@@ -404,18 +377,18 @@ export function AdminCard({
           <Table className="table-fixed">
             <TableHeader>
               <TableRow>
-                <TableHead className="w-[45%]">
+                <TableHead className="sm:w-[45%]">
                   <SortHeader label="Aluno" field="name" />
                 </TableHead>
                 <TableHead className="hidden sm:table-cell w-[40%] text-left">
                   <SortHeader label="Email" field="email" />
                 </TableHead>
-                <TableHead className="w-[16%] text-center">
+                <TableHead className="w-16 text-center sm:w-[16%]">
                   <span className="inline-flex w-full items-center justify-center tracking-wide text-muted-foreground">
                     Status
                   </span>
                 </TableHead>
-                <TableHead className="w-[14%] text-right">
+                <TableHead className="w-20 text-right sm:w-[14%]">
                   <SortHeader label="Prazo" field="deadline" alignRight />
                 </TableHead>
               </TableRow>
@@ -455,13 +428,13 @@ export function AdminCard({
                         }
                       }}
                     >
-                      <TableCell className="w-[45%] truncate font-medium">
+                      <TableCell className="truncate font-medium sm:w-[45%]">
                         {student.name ?? "-"}
                       </TableCell>
                       <TableCell className="hidden sm:table-cell w-[40%] truncate text-left">
                         {student.email}
                       </TableCell>
-                      <TableCell className="w-[16%] text-center">
+                      <TableCell className="w-16 text-center sm:w-[16%]">
                         <div className="flex justify-center">
                           <StatusBadge
                             pending={isPending}
@@ -470,7 +443,7 @@ export function AdminCard({
                           />
                         </div>
                       </TableCell>
-                      <TableCell className="w-[14%] text-right">
+                      <TableCell className="w-20 text-right sm:w-[14%]">
                         <div className="flex justify-end">
                           <span className="hidden sm:inline-flex">
                             <DeadlineIndicator

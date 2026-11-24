@@ -1,0 +1,76 @@
+@startuml 06d-casos-de-uso-estagio
+title Casos de Uso — Estágio
+
+left to right direction
+skinparam backgroundColor #FFFFFF
+
+actor Aluno
+actor "Admin. Estágio\n(canManageEstagio)" as Adm
+actor "Google Drive" as Drive <<sistema>>
+actor "Serviço de E-mail" as Mail <<sistema>>
+
+rectangle "Sistema horas-ufsj — Estágio" {
+  usecase "Enviar termo de\ncompromisso (INITIAL)" as UC1
+  usecase "Reenviar termo\nrejeitado" as UC2
+  usecase "Solicitar prorrogação\n(termo aditivo — EXTENSION)" as UC3
+  usecase "Enviar documento\ndo estágio" as UC4
+  usecase "Consultar estágio,\nsubmissões e documentos" as UC5
+  usecase "Baixar arquivos\nassinados" as UC6
+  usecase "Armazenar arquivo" as UC_Store
+
+  usecase "Listar estágios" as UC7
+  usecase "Avaliar submissão\n(termo / aditivo)" as UC8
+  usecase "Anexar termo assinado\npela coordenação" as UC8a
+  usecase "Avaliar documento\n(relatório / termo)" as UC9
+  usecase "Validar horas\ndo estágio" as UC10
+  usecase "Verificar checklist\nde documentos" as UC10a
+  usecase "Finalizar estágio\n(concluir / rescindir)" as UC11
+  usecase "Registrar feedback" as UC_Fb
+  usecase "Notificar aluno\npor e-mail" as UC12
+  usecase "Notificar marcos\nde horas" as UC13
+}
+
+Aluno --> UC1
+Aluno --> UC2
+Aluno --> UC3
+Aluno --> UC4
+Aluno --> UC5
+Aluno --> UC6
+UC1 ..> UC_Store : <<include>>
+UC2 ..> UC_Store : <<include>>
+UC3 ..> UC_Store : <<include>>
+UC4 ..> UC_Store : <<include>>
+UC_Store --> Drive
+
+Adm --> UC7
+Adm --> UC8
+Adm --> UC9
+Adm --> UC10
+Adm --> UC11
+Adm --> UC6
+
+UC8a .up.> UC8 : <<extend>>\n[aprovação]
+UC_Fb .up.> UC8 : <<extend>>\n[rejeição]
+UC_Fb .up.> UC9 : <<extend>>\n[rejeição]
+UC10 ..> UC10a : <<include>>
+UC8 ..> UC12 : <<include>>
+UC9 ..> UC12 : <<include>>
+UC10 ..> UC12 : <<include>>
+UC11 ..> UC12 : <<include>>
+UC13 .up.> UC10 : <<extend>>\n[marco atingido]
+UC12 --> Mail
+UC13 --> Mail
+
+note bottom of UC3
+  Art. 4º I: aditivo só entre 4 e 2
+  semanas antes do término do estágio
+  ativo.
+end note
+
+note bottom of UC4
+  Relatório parcial, termo de realização,
+  relatório final ou termo de rescisão,
+  conforme elegibilidade do estágio.
+end note
+
+@enduml

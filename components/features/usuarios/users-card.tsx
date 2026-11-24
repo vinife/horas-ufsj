@@ -9,20 +9,20 @@ import {
 import { parseAsInteger, parseAsString, useQueryState } from "nuqs";
 import { ChevronDown, ChevronUp, Search } from "lucide-react";
 import { Card } from "@/components/ds/card";
-import { notify } from "@/components/ds/notification";
+import { notify } from "@/components/ds/feedback/notification";
 import {
   PaginationControls,
   useAutoPageSize,
-} from "@/components/ds/table-pagination";
-import { TableLoadingSkeleton } from "@/components/ds/table-loading-skeleton";
-import { UnapprovedUserRow } from "@/components/ds/unapproved-user-row";
-import { AccessStatusBadge } from "@/components/ds/access-status-badge";
-import { RoleBadge } from "@/components/ds/role-badge";
+} from "@/components/ds/data/table-pagination";
+import { TableLoadingSkeleton } from "@/components/ds/data/table-loading-skeleton";
+import { UnapprovedUserRow } from "@/components/features/usuarios/unapproved-user-row";
+import { AccessStatusBadge } from "@/components/ds/badges/access-status-badge";
+import { RoleBadge } from "@/components/ds/badges/role-badge";
 import {
   PERMISSION_KEYS,
   PermissionBadge,
-} from "@/components/ds/permission-badge";
-import { UserDialog } from "@/components/ds/userdialog";
+} from "@/components/ds/badges/permission-badge";
+import { UserDialog } from "@/components/features/usuarios/user-dialog";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
@@ -33,8 +33,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { getUsersAction, updateUserAccessAction } from "@/app/actions/admin/users";
+import { unwrap } from "@/lib/action-result";
 import { cn } from "@/lib/utils";
-import { ManagedAccessStatus, ManagedRole, UsersResponse } from "./users-types";
+import { ManagedAccessStatus, ManagedRole, UsersResponse } from "@/lib/types/users";
 import type { UpdateUserStatusInput } from "@/lib/schemas/user.schema";
 
 type UsersCardProps = {
@@ -83,33 +85,19 @@ async function fetchUsers(
   pageSize: number,
   roleFilter: RoleFilter,
 ): Promise<UsersResponse> {
-  const url = new URL("/api/admin/users", window.location.origin);
-  if (query.trim()) {
-    url.searchParams.set("q", query.trim());
-  }
-  if (roleFilter === "admin") {
-    url.searchParams.set("role", "ADMIN");
-  }
-  if (roleFilter === "student") {
-    url.searchParams.set("role", "STUDENT");
-  }
-  url.searchParams.set("page", String(page));
-  url.searchParams.set("pageSize", String(pageSize));
-
-  const res = await fetch(url.toString(), { credentials: "include" });
-  if (!res.ok) throw new Error("Failed to fetch users");
-
-  const payload = (await res.json()) as Partial<UsersResponse>;
-  return {
-    users: payload.users ?? [],
-    canManage: payload.canManage ?? false,
-    meta: payload.meta ?? {
-      totalItems: 0,
-      totalPages: 1,
-      currentPage: 1,
+  return unwrap(
+    await getUsersAction({
+      q: query.trim(),
+      page,
       pageSize,
-    },
-  };
+      role:
+        roleFilter === "admin"
+          ? "ADMIN"
+          : roleFilter === "student"
+            ? "STUDENT"
+            : undefined,
+    }),
+  );
 }
 
 function formatDate(input: string) {
@@ -350,21 +338,7 @@ export function UsersCard({ title, className }: UsersCardProps) {
         role,
       };
 
-      const res = await fetch("/api/admin/users", {
-        method: "PATCH",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-
-      if (!res.ok) {
-        const payload = (await res.json().catch(() => ({}))) as {
-          error?: string;
-        };
-        throw new Error(
-          payload.error ?? "Não foi possível atualizar a solicitação.",
-        );
-      }
+      unwrap(await updateUserAccessAction(payload));
 
       await queryClient.invalidateQueries({ queryKey: ["admin-users"] });
       await queryClient.invalidateQueries({
@@ -398,19 +372,7 @@ export function UsersCard({ title, className }: UsersCardProps) {
   ) => {
     setIsSavingDialog(true);
     try {
-      const res = await fetch("/api/admin/users", {
-        method: "PATCH",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-
-      if (!res.ok) {
-        const responsePayload = (await res.json().catch(() => ({}))) as {
-          error?: string;
-        };
-        throw new Error(responsePayload.error ?? "Não foi possível salvar.");
-      }
+      unwrap(await updateUserAccessAction(payload));
 
       await queryClient.invalidateQueries({ queryKey: ["admin-users"] });
       await queryClient.invalidateQueries({

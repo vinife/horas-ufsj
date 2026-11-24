@@ -1,0 +1,61 @@
+% ---
+% Capitulo com a preparação da pesquisa, com detalhes do procedimento adotado
+% ---
+\chapter{Fundamentação Teórica}
+\label{cap:pesquisa}
+
+
+% ---
+\section{Engenharia de software e requisitos}
+
+% ---
+
+A engenharia de software é a disciplina que se ocupa de todos os aspectos da produção de software, da especificação à manutenção, buscando reduzir problemas recorrentes como atrasos, custos acima do previsto e sistemas que não atendem às necessidades dos usuários \cite{sommerville2019, pressman2021}. Esta seção aborda os modelos de processo de software e a engenharia de requisitos.
+
+\subsection{Modelos de processo de software}
+\label{subsec:modelos-processo}
+
+Os modelos de processo descrevem como se organizam as atividades de especificação, desenvolvimento, validação e evolução do software \cite{sommerville2019}. O modelo em cascata as organiza em fases sequenciais e pressupõe requisitos estáveis desde o início \cite{royce1970}, enquanto modelos evolucionários, como a prototipação e o modelo espiral \cite{boehm1988}, trabalham com ciclos sucessivos para lidar com requisitos incertos \cite{pressman2021}.
+
+No desenvolvimento incremental, o sistema é construído como uma série de versões, e cada incremento acrescenta funcionalidades à anterior. Como especificação, desenvolvimento e validação são intercaladas, é possível incorporar o retorno dos interessados e acomodar mudanças nos requisitos com custo menor do que em abordagens sequenciais. Em contrapartida, o processo é menos visível e a estrutura do sistema tende a se degradar com os incrementos, o que exige refatoração contínua \cite{sommerville2019}.
+
+\subsection{Engenharia de requisitos}
+\label{subsec:engenharia-requisitos}
+
+Os requisitos descrevem o que um sistema deve fazer e as restrições ao seu funcionamento. A engenharia de requisitos compreende sua elicitação e análise, especificação e validação, atividades que, em processos incrementais, se repetem ao longo do desenvolvimento e exigem o gerenciamento das mudanças \cite{sommerville2019}. Os requisitos se dividem em funcionais, que descrevem os serviços oferecidos, e não funcionais, que tratam de propriedades como desempenho, segurança e usabilidade \cite{sommerville2019}. \citeonline{wiegers2013} destacam ainda as regras de negócio, políticas e normas do domínio que o sistema deve respeitar e que, em processos institucionais, costumam estar registradas em regulamentos.
+
+\subsection{Técnicas de elicitação}
+\label{subsec:tecnicas-elicitacao}
+
+Entre as técnicas de elicitação estão entrevistas, observação, questionários, prototipação e análise de documentos, que costumam ser combinadas para compensar as limitações de cada uma \cite{sommerville2019}.
+
+\section{Arquitetura de software}
+\label{sec:arquitetura-software}
+
+A arquitetura de software corresponde às estruturas de um sistema, seus elementos e as relações entre eles \cite{bass2021}. Por influenciar atributos como escalabilidade, manutenibilidade e facilidade de implantação, e por ser difícil de alterar depois, sua escolha deve considerar o problema, a equipe e as restrições do projeto \cite{richards2020}.
+
+\subsection{Monólito, microsserviços e arquitetura baseada em serviços}
+\label{subsec:estilos-arquiteturais}
+
+Na arquitetura monolítica, a aplicação é implantada como uma única unidade, o que simplifica o desenvolvimento, mas dificulta a manutenção e a escalabilidade à medida que o sistema cresce \cite{richards2020}. No extremo oposto, a arquitetura de microsserviços divide a aplicação em serviços pequenos e implantados de forma independente \cite{lewis2014}, cada um responsável pelo seu próprio banco de dados \cite{newman2021}. Esse isolamento favorece a evolução independente dos serviços, mas dificulta a consistência dos dados e aumenta a complexidade operacional \cite{richardson2018}.
+
+Entre esses extremos, \citeonline{richards2020} descrevem a arquitetura baseada em serviços (\textit{service-based architecture}), em que a aplicação é dividida em poucos serviços de granularidade grossa, implantados separadamente, mas que em geral compartilham o mesmo banco de dados. O compartilhamento reduz a independência entre os serviços, mas simplifica a consistência dos dados e a operação, tornando o estilo adequado a sistemas de porte pequeno ou médio.
+
+\subsection{Processamento assíncrono e filas de mensagens}
+\label{subsec:filas-mensagens}
+
+Entre os estilos de integração descritos por \citeonline{hohpe2003} estão o banco de dados compartilhado e a troca de mensagens. Nesta, um componente produtor publica mensagens em uma fila, e um consumidor as processa quando estiver disponível. Como os dois não precisam estar ativos ao mesmo tempo, tarefas demoradas, como o processamento de documentos, são executadas sem bloquear quem as solicitou, e as mensagens permanecem na fila em caso de falha do consumidor.
+
+\section{Inteligência artificial na extração de informações de documentos}
+\label{sec:ia}
+
+Os modelos de linguagem de grande escala (\textit{Large Language Models}, LLMs) são redes neurais treinadas com grandes volumes de texto, em geral baseadas na arquitetura Transformer \cite{vaswani2017}, capazes de executar tarefas variadas a partir apenas de instruções fornecidas na entrada, sem treinamento específico para cada tarefa \cite{brown2020}. Modelos multimodais, como os da família Gemini, processam também imagens e documentos \cite{geminiteam2023}, o que permite aplicá-los a documentos digitalizados, como arquivos PDF e imagens, mesmo quando seguem formatos muito variados.
+
+A extração de informações consiste em identificar dados específicos em documentos não estruturados e organizá-los em formato estruturado. Abordagens tradicionais, baseadas em reconhecimento óptico de caracteres (OCR) e regras por tipo de documento, têm dificuldade quando os documentos de um mesmo tipo, como certificados emitidos por instituições diferentes, não seguem um modelo único. Os modelos multimodais lidam melhor com essa diversidade, pois interpretam o documento a partir de instruções em linguagem natural e retornam os dados em um formato estruturado previamente definido, como JSON \cite{gemini}.
+
+Os LLMs, contudo, podem gerar conteúdo incorreto ou sem respaldo na entrada, fenômeno conhecido como alucinação \cite{ji2023}. Por isso, em processos nos quais os dados extraídos fundamentam uma decisão, como a validação de documentos, as informações produzidas pelo modelo devem ser tratadas como sugestões sujeitas à revisão humana. Além disso, quando os documentos contêm dados pessoais, seu envio a serviços de IA e seu tratamento devem observar a Lei Geral de Proteção de Dados Pessoais \cite{lgpd2018}.
+
+% \section{Modelagem de processos}
+% \label{sec:bpmn}
+
+% Um processo de negócio é um conjunto de eventos, atividades e decisões, envolvendo diferentes atores, que geram um resultado de valor para uma organização \cite{dumas2018}. Na gestão de processos de negócio (BPM), modela-se o processo como é executado atualmente (\textit{as-is}) e como deverá ser executado após as melhorias propostas (\textit{to-be}) \cite{dumas2018}. A notação mais utilizada para esses modelos é a \textit{Business Process Model and Notation} (BPMN) 2.0, mantida pelo \textit{Object Management Group}, que representa eventos, atividades, \textit{gateways} de decisão, fluxos e os participantes do processo em piscinas e raias \cite{omg2011}. Neste trabalho, a BPMN é utilizada para representar o processo atual e o processo proposto, apresentados no \autoref{cap:analise-contexto}.

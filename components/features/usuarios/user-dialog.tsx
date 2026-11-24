@@ -2,12 +2,12 @@
 
 import * as React from "react";
 import { Button } from "@/components/ds/button";
-import { RoleBadge } from "@/components/ds/role-badge";
-import { AccessStatusBadge } from "@/components/ds/access-status-badge";
+import { RoleBadge } from "@/components/ds/badges/role-badge";
+import { AccessStatusBadge } from "@/components/ds/badges/access-status-badge";
 import {
   PERMISSION_KEYS,
   PermissionBadge,
-} from "@/components/ds/permission-badge";
+} from "@/components/ds/badges/permission-badge";
 import {
   Dialog,
   DialogContent,
@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
-import type { ManagedAccessStatus, ManagedUser } from "./users-types";
+import type { ManagedAccessStatus, ManagedUser } from "@/lib/types/users";
 
 type UserDialogProps = {
   open: boolean;

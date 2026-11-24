@@ -1,0 +1,36 @@
+@startuml 06e-casos-de-uso-administracao
+title Casos de Uso — Administração de Usuários
+
+left to right direction
+skinparam backgroundColor #FFFFFF
+
+actor "Admin. Usuários\n(canManageUsers)" as Adm
+
+rectangle "Sistema horas-ufsj — Administração" {
+  usecase "Listar usuários" as UC1
+  usecase "Pesquisar / filtrar\nusuários" as UC1a
+  usecase "Cadastrar administrador" as UC2
+  usecase "Definir permissões\npor área" as UC3
+  usecase "Conceder / revogar\ncanManageComplementar" as UC3a
+  usecase "Conceder / revogar\ncanManageExtensao" as UC3b
+  usecase "Conceder / revogar\ncanManageEstagio" as UC3c
+  usecase "Conceder / revogar\ncanManageUsers" as UC3d
+}
+
+Adm --> UC1
+Adm --> UC2
+Adm --> UC3
+UC1a .up.> UC1 : <<extend>>
+UC2 ..> UC3 : <<include>>
+UC3a -up-|> UC3
+UC3b -up-|> UC3
+UC3c -up-|> UC3
+UC3d -up-|> UC3
+
+note bottom of UC3
+  O acesso de cada administrador às
+  rotas e contadores é restrito às
+  áreas concedidas.
+end note
+
+@enduml

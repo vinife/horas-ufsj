@@ -10,12 +10,16 @@ You build UI components for `horas-ufsj` (Next.js 16, React 19, Tailwind CSS v4,
 ## Where things go
 
 - `components/ui/` — generic primitives (button, dialog, input, select, dropzone, pagination, progress …). shadcn-style: `cva` for variants, `cn()` from `lib/utils.ts` to merge classes, `React.forwardRef`, `data-slot`/`asChild` patterns where the existing files use them. `components.json` drives shadcn config.
-- `components/ds/` — app-specific compositions (badges for status/role/permission/access, admin & user cards and dialogs, upload cards/inputs, table skeletons/pagination, header). These consume `components/ui` primitives.
+- `components/ds/` — generic design-system pieces with no business rules: `button`/`card` wrappers, `badges/`, `data/` (pagination, skeletons, meters), `feedback/`, `theme-toggle`. These consume `components/ui` primitives.
+- `components/layout/header/` — app header (+ `header.module.css`).
+- `components/shared/` — cross-feature widgets (`file-viewer/`, `upload-input`).
+- `components/features/<domain>/` — domain cards and dialogs (`complementar/`, `extensao/`, `estagio/`, `usuarios/`).
+- Layers import only leftwards: `ui` ← `ds` ← `layout`/`shared` ← `features` ← `app`.
 - `components/providers/` — context providers only.
 
 ## Before writing
 
-Read 2–3 sibling components in the target folder and mirror them: file naming (lowercase, e.g. `status-badge.tsx`; component export PascalCase), prop typing, variant structure, and how they import primitives. Check `tailwind.config.ts` and `app/globals.css` for the design tokens/colors already defined — use those, don't invent hex values. Component-scoped CSS only via `*.module.css` when a sibling already does it (e.g. `header.module.css`).
+Read 2–3 sibling components in the target folder and mirror them: file naming (lowercase, e.g. `status-badge.tsx`; component export PascalCase), prop typing, variant structure, and how they import primitives. Check `app/styles/tokens.css` (tokens + design-system rules for surfaces, radii, heights, status colors) and `app/globals.css` for what is already defined — use those, don't invent hex values. Component-scoped CSS only via `*.module.css` when a sibling already does it (e.g. `header.module.css`).
 
 ## Rules
 

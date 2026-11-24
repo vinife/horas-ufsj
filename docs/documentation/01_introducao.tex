@@ -1,0 +1,90 @@
+% ----------------------------------------------------------
+% Introdução
+% ----------------------------------------------------------
+\chapter[Introdução]{Introdução}
+
+
+\section{Contextualização}
+
+Ao longo da graduação, os estudantes universitários precisam comprovar, junto à
+coordenação de seus cursos, a realização de atividades que complementam sua
+formação acadêmica, como horas de extensão, atividades complementares
+(iniciação científica, monitoria, participação em eventos, entre outras) e
+estágios obrigatórios e não obrigatórios. No curso de Ciência da Computação da
+Universidade Federal de São João del-Rei (UFSJ), essa comprovação é feita por
+e-mail: o estudante envia os certificados e documentos para o endereço
+institucional de cada modalidade, e o material é conferido manualmente pelos
+coordenadores responsáveis por atividades complementares, extensão e estágio.
+
+Esse modelo, embora funcional, apresenta gargalos operacionais relevantes: a
+análise manual de dezenas ou centenas de certificados por semestre é demorada
+e pouco transparente para o aluno, que muitas vezes não tem visibilidade sobre
+o andamento da sua solicitação.
+
+Foi a partir desse cenário que surgiu a demanda que deu origem a este trabalho,
+apresentada inicialmente na disciplina Oficina de Desenvolvimento de Software do
+curso de Ciência da Computação da UFSJ. No âmbito da disciplina, desenvolveu-se
+uma primeira versão do sistema, voltada ao envio e à análise de solicitações de
+horas complementares e de extensão. Posteriormente, o projeto foi ampliado para
+constituir este Trabalho de Conclusão de Curso, com a incorporação das
+atividades de estágio e de um módulo de inteligência artificial responsável pelo
+pré-processamento dos documentos enviados.
+% [IMPORTACAO-EMAIL-REMOVIDO] versão anterior:
+% atividades de estágio, de um módulo de inteligência artificial responsável pelo
+% pré-processamento dos documentos enviados e de um serviço que aplica o mesmo
+% tratamento às solicitações recebidas pelas caixas de e-mail institucionais de
+% cada modalidade.
+
+\section{Problema}
+
+Nesse contexto, surge a necessidade de uma ferramenta que centralize o
+cadastro, o envio e a validação desses documentos, reduzindo o esforço
+operacional dos coordenadores sem abrir mão do controle e da rastreabilidade
+do processo. Como estruturar um sistema que digitalize esse fluxo, da
+submissão do aluno até a decisão final do coordenador responsável, de forma
+segura, incorporando ainda mecanismos de apoio à decisão que acelerem a
+triagem inicial dos documentos?
+
+\section{Objetivos}
+
+\subsection{Objetivo Geral}
+
+Desenvolver uma plataforma web para gestão de horas complementares,
+certificados de extensão e estágios de estudantes da UFSJ, permitindo o
+envio, acompanhamento e validação desses documentos de forma centralizada.
+
+\subsection{Objetivos Específicos}
+
+\begin{itemize}
+    \item Implementar um fluxo de autenticação e autorização com perfis
+        distintos para alunos e administradores, com permissões granulares
+        por área (complementares, extensão, estágios, gestão de usuários);
+    \item Permitir que o aluno envie certificados e documentação de estágio e acompanhe o status
+        de cada solicitação (pendente, aprovado, rejeitado);
+    \item Prover ao administrador um painel para revisão, aprovação,
+        rejeição e feedback sobre as solicitações recebidas;
+    \item Integrar um mecanismo de pré-análise assistida por inteligência
+        artificial, capaz de sugerir título, carga horária e parecer
+        preliminar sobre os certificados enviados, agilizando a triagem
+        humana;
+    \item Armazenar os arquivos comprobatórios de forma segura, utilizando
+        um serviço de armazenamento externo (Google Drive);
+    \item Notificar os usuários sobre mudanças relevantes no status de suas
+        solicitações.
+\end{itemize}
+
+\section{Justificativa}
+
+A escolha do tema se justifica pela relevância prática do problema, já que a
+gestão de horas complementares, extensão e estágios é uma atividade recorrente e
+sensível ao tempo em qualquer curso de graduação, e pela oportunidade de
+aplicar, em um caso de uso real, tecnologias modernas de desenvolvimento web
+(Next.js, TypeScript, Prisma/PostgreSQL) combinadas a recursos de
+inteligência artificial para apoio à decisão. O resultado é uma ferramenta
+que tem potencial de reduzir o tempo de resposta às solicitações dos alunos
+e o esforço manual da coordenação, ao mesmo tempo em que aumenta a
+transparência e a rastreabilidade de todo o processo.
+
+\section{Estrutura do Trabalho}
+
+Este trabalho está organizado em nove capítulos. O \autoref{cap:pesquisa} apresenta a fundamentação teórica, abordando engenharia de software e requisitos, arquitetura de software e o uso de inteligência artificial na extração de informações de documentos. O \autoref{cap:trabalhos-relacionados} discute soluções relacionadas ao problema e as compara entre si. O \autoref{cap:analise-contexto} descreve o levantamento realizado e analisa as normas do curso e o processo atual de análise das solicitações, identificando seus problemas. O \autoref{cap:metodologia} descreve as etapas do trabalho, o processo de desenvolvimento, as tecnologias utilizadas e a forma de avaliação. O \autoref{cap:requisitos} apresenta os requisitos e a modelagem do sistema, e o \autoref{cap:desenvolvimento} detalha sua arquitetura e implementação. O \autoref{cap:resultados} apresenta os testes realizados e os resultados obtidos. Por fim, o \autoref{cap:conclusao} traz as considerações finais, as limitações e as sugestões de trabalhos futuros.

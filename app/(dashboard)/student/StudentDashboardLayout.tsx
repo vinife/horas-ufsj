@@ -3,10 +3,16 @@
 import * as React from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { parseAsString, useQueryState } from "nuqs"
-import { Header } from "@/components/ds/header"
-import { UploadCard } from "@/components/ds/uploadcard"
-import { ExtensionCard } from "@/components/ds/extension-card"
-import { InternshipCard } from "@/components/ds/internshipcard"
+import { Header } from "@/components/layout/header/header"
+import { UploadCard } from "@/components/features/complementar/upload-card"
+import { ExtensionCard } from "@/components/features/extensao/extension-card"
+import { InternshipCard } from "@/components/features/estagio/internship-card"
+import { signOutAction } from "@/app/actions/auth"
+import {
+  getStudentNotificationCountsAction,
+  markStudentNotificationsSeenAction,
+} from "@/app/actions/student/notifications"
+import { unwrap } from "@/lib/action-result"
 import type {
   StudentNotificationCounts,
   StudentNotificationTab,
@@ -28,37 +34,6 @@ const DEFAULT_TAB: TabId = "Complementar"
 
 const NOTIFICATION_QUERY_KEY = ["student-notification-counts"] as const
 
-async function fetchStudentNotificationCounts(): Promise<StudentNotificationCounts> {
-  const res = await fetch("/api/student/notifications", {
-    credentials: "include",
-  })
-
-  if (!res.ok) {
-    throw new Error("Falha ao carregar novidades.")
-  }
-
-  const payload = (await res.json()) as Partial<StudentNotificationCounts>
-
-  return {
-    complementar: payload.complementar ?? 0,
-    extensao: payload.extensao ?? 0,
-    estagio: payload.estagio ?? 0,
-  }
-}
-
-async function markStudentNotificationsSeen(tab: StudentNotificationTab) {
-  const res = await fetch("/api/student/notifications", {
-    method: "POST",
-    credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ tab }),
-  })
-
-  if (!res.ok) {
-    throw new Error("Falha ao marcar novidades como vistas.")
-  }
-}
-
 function isTabId(value: string): value is TabId {
   return TABS.some((tab) => tab.id === value)
 }
@@ -74,7 +49,7 @@ export default function StudentDashboardLayout() {
 
   const { data: notificationCounts } = useQuery({
     queryKey: NOTIFICATION_QUERY_KEY,
-    queryFn: fetchStudentNotificationCounts,
+    queryFn: async () => unwrap(await getStudentNotificationCountsAction()),
     refetchInterval: 60_000,
   })
 
@@ -99,7 +74,8 @@ export default function StudentDashboardLayout() {
     if (markingSeenRef.current === activeNotificationKey) return
 
     markingSeenRef.current = activeNotificationKey
-    markStudentNotificationsSeen(activeNotificationKey)
+    markStudentNotificationsSeenAction(activeNotificationKey)
+      .then(unwrap)
       .then(() => {
         queryClient.setQueryData<StudentNotificationCounts>(
           NOTIFICATION_QUERY_KEY,
@@ -130,25 +106,19 @@ export default function StudentDashboardLayout() {
           setTabParam(id, { history: "push" })
         }}
         onLogout={() => {
-          window.location.href = "/api/auth/signout"
+          void signOutAction()
         }}
       />
 
       <main className="flex-1 p-4">
         {activeTabId === "Complementar" && (
-          <UploadCard
-            title="Atividades Complementares"
-            endpoint="/api/student/uploads/complementar"
-          />
+          <UploadCard title="Atividades Complementares" />
         )}
 
         {activeTabId === "Extensão" && <ExtensionCard title="Extensão" />}
 
         {activeTabId === "Estágio" && (
-          <InternshipCard
-            title="Estágio"
-            endpoint="/api/student/internship"
-          />
+          <InternshipCard title="Estágio" />
         )}
 
         {/* {activeTabId === "profile" && (

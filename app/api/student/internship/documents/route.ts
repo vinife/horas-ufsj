@@ -1,77 +1,30 @@
-import { db } from "@/lib/db";
-import { getDriveClient } from "@/lib/drive";
-import { internshipDocumentUploadSchema } from "@/lib/schemas/internship-document.schema";
-import { validateFormData } from "@/lib/validators/validate-form-data";
-import { getDocumentIneligibilityReason } from "@/lib/internship/rules";
-import type { Prisma } from "@prisma/client";
-import type { NextRequest } from "next/server";
-import { NextResponse } from "next/server";
+// Mantido como Route Handler: o cliente envia via XMLHttpRequest para exibir
+// o progresso do upload, o que Server Actions não suportam.
+import { runRoute } from "@/lib/server/action";
+import { requireStudent } from "@/lib/server/auth";
 import {
-  requireStudentSession,
-  toDocumentPayload,
-  uploadInternshipFile,
-} from "../_shared";
+  findInternshipForDocumentUpload,
+  uploadInternshipDocument,
+} from "@/lib/server/services/internships";
+import { internshipDocumentUploadSchema } from "@/lib/schemas/internship-document.schema";
+import { parseFormDataOrThrow } from "@/lib/validators/parse";
+import { NextResponse } from "next/server";
 
-export async function POST(request: NextRequest) {
-  const auth = await requireStudentSession(request);
-  if (auth instanceof Response) return auth;
-  const { session } = auth;
+export async function POST(request: Request) {
+  return runRoute(async () => {
+    const session = await requireStudent();
+    const internship = await findInternshipForDocumentUpload(session.sub);
 
-  const internship = await db.internship.findFirst({
-    where: { userId: session.sub },
-    orderBy: { createdAt: "desc" },
-    select: {
-      id: true,
-      status: true,
-      start: true,
-      end: true,
-      finalizedAt: true,
-      documents: { select: { kind: true, status: true } },
-    },
-  });
-
-  if (!internship) {
-    return NextResponse.json(
-      { error: "Estágio não encontrado." },
-      { status: 404 },
+    const { kind, file } = parseFormDataOrThrow(
+      internshipDocumentUploadSchema,
+      await request.formData(),
     );
-  }
-
-  const form = await request.formData();
-  const validationResult = validateFormData(
-    form,
-    internshipDocumentUploadSchema,
-  );
-  if (!validationResult.success) {
-    return NextResponse.json(
-      { error: validationResult.error, issues: validationResult.issues },
-      { status: 422 },
-    );
-  }
-
-  const { kind, file } = validationResult.data;
-
-  // Art. 5º: prazos e condições de cada documento.
-  const ineligibilityReason = getDocumentIneligibilityReason(internship, kind);
-  if (ineligibilityReason) {
-    return NextResponse.json({ error: ineligibilityReason }, { status: 409 });
-  }
-
-  const drive = await getDriveClient();
-  const { fileUrl, fileId } = await uploadInternshipFile(drive, session, file);
-
-  const created = await db.internshipDocument.create({
-    data: {
-      internshipId: internship.id,
+    const document = await uploadInternshipDocument(
+      session,
+      internship,
       kind,
-      fileUrl,
-      fileId,
-      status: "PENDING",
-    } satisfies Prisma.InternshipDocumentUncheckedCreateInput,
+      file,
+    );
+    return NextResponse.json({ document }, { status: 201 });
   });
-
-  return NextResponse.json(
-    { document: toDocumentPayload(created) },
-    { status: 201 },
-  );
 }

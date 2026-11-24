@@ -1,0 +1,38 @@
+---
+title: Arquitetura Geral do Sistema (Visão de Containers)
+config:
+  theme: default
+---
+flowchart LR
+    Aluno(["👤 Aluno"])
+    Admin(["👤 Administrador"])
+
+    subgraph Next["horas-ufsj (Next.js)"]
+        Frontend["Frontend Web<br/>(App Router)"]
+        API["API Routes<br/>(app/api)"]
+    end
+
+    DB[("PostgreSQL<br/>(Prisma)")]
+    Redis[["Redis<br/>(BullMQ)"]]
+
+    subgraph WorkerIA["worker-ia (Python)"]
+        Worker["Worker<br/>(main.py)"]
+        Orchestrator["Orchestrator<br/>(fine-tuning)"]
+    end
+
+    Drive{{"☁️ Google Drive API"}}
+    Gemini{{"☁️ Gemini API"}}
+
+    Aluno -->|"usa (navegador)"| Frontend
+    Admin -->|"usa (navegador)"| Frontend
+    Frontend -->|requisições HTTP| API
+    API -->|"lê/escreve (Prisma)"| DB
+    API -->|upload de arquivos| Drive
+    API -->|enfileira job de análise| Redis
+    Redis -->|consome job| Worker
+    Worker -->|baixa certificado| Drive
+    Worker -->|"solicita análise (vision)"| Gemini
+    Worker -->|atualiza aiStatus/aiDecision| DB
+    Orchestrator -->|lê certificados validados| DB
+    Orchestrator -->|dispara fine-tuning| Gemini
+    Orchestrator -->|atualiza SystemConfig.tunedTextModel| DB

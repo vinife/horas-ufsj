@@ -1,55 +1,121 @@
-services:
-  # O app Next.js rodando no servidor
-  web:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    container_name: ufsj_web
-    restart: always
-    ports:
-      - "3000:3000"
-    environment:
-      - NODE_ENV=production
-      - DATABASE_URL=postgresql://ufsj_user:ufsj_password@postgres:5432/horas_ufsj_db?schema=public
-      - REDIS_URL=redis://redis:6379
-      - REDIS_HOST=redis
-      - REDIS_PORT=6379
-      # Conta de serviço do Google (Drive + envio de email via Gmail API) —
-      # valores lidos do .env na mesma pasta deste docker-compose.yml.
-      - GOOGLE_SERVICE_ACCOUNT_BASE64=${GOOGLE_SERVICE_ACCOUNT_BASE64}
-      - GOOGLE_DRIVE_STUDENTS_FOLDER_ID=${GOOGLE_DRIVE_STUDENTS_FOLDER_ID}
-      - GOOGLE_DRIVE_SHARED_DRIVE_ID=${GOOGLE_DRIVE_SHARED_DRIVE_ID}
-      - GOOGLE_WORKSPACE_SENDER_EMAIL=${GOOGLE_WORKSPACE_SENDER_EMAIL}
-    depends_on:
-      - postgres
-      - redis
+# Produção: tudo em containers.
+#   docker compose up -d --build
+# Dev local (só Postgres/Redis, com portas em 127.0.0.1): ver docker-compose.dev.yml
+#
+# Segredos e configuração vêm do .env desta pasta (modelo: .env.example).
+# Variáveis em `environment:` têm prioridade sobre o env_file — por isso os
+# endereços internos (postgres/redis) são definidos aqui e não no .env.
 
-  # Banco de Dados PostgreSQL
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-postgres-url: &postgres-url postgresql://${POSTGRES_USER:-ufsj_user}:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}@postgres:5432/${POSTGRES_DB:-horas_ufsj_db}
+
+services:
+  # Banco de Dados PostgreSQL (rede interna; sem portas publicadas)
   postgres:
     image: postgres:16-alpine
     container_name: ufsj_postgres
-    restart: always
+    restart: unless-stopped
     environment:
-      POSTGRES_USER: ufsj_user
-      POSTGRES_PASSWORD: ufsj_password
-      POSTGRES_DB: horas_ufsj_db
-    ports:
-      - "5432:5432" # Expõe para você acessar do seu PC se precisar
+      POSTGRES_USER: ${POSTGRES_USER:-ufsj_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+      POSTGRES_DB: ${POSTGRES_DB:-horas_ufsj_db}
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    logging: *logging
 
-  # Redis estritamente local/interno
+  # Redis das filas BullMQ (certificados, emails). Sem portas publicadas.
   redis:
     image: redis:7-alpine
     container_name: ufsj_redis
-    restart: always
-    ports:
-      - "6379:6379"
-    # REMOVEMOS as portas daqui para que NINGUÉM de fora do servidor acesse o Redis
-    # expose:
-    #   - "6379"
+    restart: unless-stopped
+    # AOF para não perder jobs em restart; noeviction é exigido pelo BullMQ.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
     volumes:
       - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    logging: *logging
+
+  # Aplica as migrations do Prisma e termina. web e worker só sobem depois.
+  migrate:
+    build:
+      context: .
+      target: builder
+    image: horas-ufsj-migrate
+    restart: "no"
+    command: ["npx", "prisma", "migrate", "deploy"]
+    environment:
+      DATABASE_URL: *postgres-url
+    depends_on:
+      postgres:
+        condition: service_healthy
+    logging: *logging
+
+  # App Next.js
+  web:
+    build:
+      context: .
+      target: runner
+    image: horas-ufsj-web
+    container_name: ufsj_web
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: *postgres-url
+      REDIS_URL: redis://redis:6379
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+    depends_on:
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    logging: *logging
+
+  # Worker de IA (Python): consome a fila "certificados" e grava ai* no banco.
+  # Recebe só as variáveis de que precisa (menor privilégio).
+  worker:
+    build: ./worker-ia
+    image: horas-ufsj-worker
+    container_name: ufsj_worker
+    restart: unless-stopped
+    environment:
+      # Sem "?schema=public": o libpq (psycopg2) rejeita esse parâmetro.
+      DATABASE_URL: *postgres-url
+      REDIS_URL: redis://redis:6379
+      QUEUE_NAME: certificados
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GOOGLE_SERVICE_ACCOUNT_BASE64: ${GOOGLE_SERVICE_ACCOUNT_BASE64:-}
+      GOOGLE_DRIVE_STUDENTS_FOLDER_ID: ${GOOGLE_DRIVE_STUDENTS_FOLDER_ID:-}
+      # Opcionais (padrões em worker-ia/src/config.py)
+      GEMINI_VISION_MODEL: ${GEMINI_VISION_MODEL:-}
+      GEMINI_FALLBACK_MODEL: ${GEMINI_FALLBACK_MODEL:-}
+      GEMINI_THINKING_LEVEL: ${GEMINI_THINKING_LEVEL:-LOW}
+      AI_MIN_CONFIDENCE: ${AI_MIN_CONFIDENCE:-0.6}
+    # Dá tempo para terminar a chamada ao Gemini em andamento ao parar/atualizar.
+    stop_grace_period: 90s
+    depends_on:
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    logging: *logging
 
 volumes:
   postgres_data:

@@ -1,0 +1,38 @@
+% ---
+% Capitulo de conclusao
+% ---
+\chapter{Conclusão}
+\label{cap:conclusao}
+
+\section{Considerações finais}
+\label{sec:consideracoes-finais}
+
+Este trabalho apresentou o desenvolvimento de um sistema web para apoiar a análise das solicitações de atividades complementares, extensão e estágio no curso de Ciência da Computação da UFSJ, processo que até então dependia da troca de e-mails e da leitura manual de cada documento. A partir de uma demanda surgida na disciplina Oficina de Desenvolvimento de Software, o projeto foi ampliado de forma incremental, incorporando novas modalidades e funcionalidades à medida que as necessidades do processo foram sendo compreendidas.
+
+A análise das instruções normativas do curso e o contato com os professores responsáveis permitiram identificar os principais problemas do processo atual e traduzi-los em requisitos e regras de negócio. O sistema resultante adota uma arquitetura baseada em serviços, em que o módulo web e o módulo de inteligência artificial compartilham o mesmo banco de dados e se comunicam por meio de uma fila de mensagens, o que permite processar os documentos de forma assíncrona.%
+% [IMPORTACAO-EMAIL-REMOVIDO] frase retirada ao final do parágrafo:
+% A integração com as caixas de e-mail institucionais possibilitou incorporar ao sistema as solicitações que continuam chegando pelo canal previsto nas normas, sem exigir mudança imediata no comportamento dos discentes.
+
+
+Em relação aos objetivos específicos definidos na introdução, a autenticação foi delegada ao serviço de autenticação centralizada da UFSJ e ao Google, com perfis distintos e permissões verificadas no servidor para cada modalidade (\autoref{sec:seguranca}); o discente envia certificados e documentos de estágio e acompanha a situação de cada solicitação, enquanto o professor dispõe de um painel para revisá-las, aprová-las ou rejeitá-las com justificativa (\autoref{sec:modulo-web}); a pré-análise por inteligência artificial sugere o título, a carga horária, a categoria e um parecer preliminar para cada documento (\autoref{sec:modulo-ia}); os arquivos comprobatórios são armazenados no Google Drive (\autoref{sec:modulo-web}); e os usuários são avisados das mudanças em suas solicitações pelo painel e por e-mail (\autoref{sec:integracao-email}).
+
+Os resultados mostram que o uso de modelos de linguagem multimodais é viável para extrair informações de documentos com formatos variados, com taxa de acerto de [X]\%, e que esse recurso é mais adequado como apoio à análise do que como substituto dela. Manter a decisão final com o professor responsável preserva a confiabilidade do processo e, ao mesmo tempo, reduz o trabalho repetitivo de localizar e conferir informações.
+
+\section{Limitações}
+\label{sec:limitacoes}
+
+O trabalho apresenta algumas limitações. A avaliação da extração de dados foi realizada com uma amostra de [N] documentos, o que não cobre toda a diversidade de certificados e termos que o curso recebe. O módulo de inteligência artificial depende de um serviço externo, o que implica custos de uso, dependência da disponibilidade do fornecedor e o envio de dados pessoais dos discentes a terceiros, exigindo atenção contínua à LGPD. Pelo mesmo motivo, os documentos de estágio, que reúnem dados pessoais do discente e de terceiros, não são processados pela IA e continuam sendo conferidos integralmente pelo professor. Além disso, o sistema foi construído a partir das normas de um único curso, e sua adoção por outros cursos exigiria a adaptação das regras de cada modalidade. Por fim, o sistema ainda não foi utilizado em ambiente de produção, de modo que o seu efeito sobre o tempo de análise das solicitações não pôde ser medido.
+
+\section{Trabalhos futuros}
+\label{sec:trabalhos-futuros}
+
+Como continuidade deste trabalho, sugerem-se:
+
+\begin{itemize}
+  \item a implantação do sistema em ambiente de produção e a avaliação de seu impacto no tempo de análise das solicitações ao longo de um semestre letivo;
+  \item a integração com o SIGAA, para que as horas aprovadas sejam registradas diretamente no sistema acadêmico;
+  \item a verificação automática da autenticidade das assinaturas eletrônicas dos certificados, exigida pelas normas de extensão;
+  \item a generalização das regras de negócio em configurações editáveis, permitindo o uso do sistema por outros cursos da universidade;
+  \item a avaliação de modelos de linguagem executados localmente, reduzindo a dependência de serviços externos e o envio de dados pessoais a terceiros, o que permitiria estender a extração automática aos documentos de estágio sem enviá-los a um serviço externo;
+  \item a importação automática das solicitações enviadas às caixas de e-mail de cada modalidade, prevista inicialmente e não implementada, de modo a incorporar ao sistema os pedidos que ainda chegam por esse canal.
+\end{itemize}

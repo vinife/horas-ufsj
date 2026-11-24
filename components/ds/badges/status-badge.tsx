@@ -19,13 +19,13 @@ export function StatusBadge({
       <Badge
         variant="pending"
         className={cn(
-          "gap-1 border-status-pending bg-transparent text-status-pending hover:bg-status-pending/10",
-          compact ? "h-6 px-2 text-[11px]" : "h-7 px-2.5 text-xs",
+          "gap-1 tabular-nums",
+          compact && "h-5 px-1.5 text-[11px]",
         )}
         title={`${pendingCount} arquivo${pendingCount === 1 ? "" : "s"} pendente${pendingCount === 1 ? "" : "s"}`}
       >
         <CircleDot className="size-3.5" />
-        <span className="font-black">{pendingCount}</span>
+        <span className="font-semibold">{pendingCount}</span>
       </Badge>
     );
   }
@@ -34,8 +34,8 @@ export function StatusBadge({
     <Badge
       variant="approved"
       className={cn(
-        "size-7 justify-center border-status-approved bg-transparent p-0 text-xs text-status-approved hover:bg-status-approved/10",
-        compact && "size-6",
+        "size-5.5 justify-center p-0",
+        compact && "size-5",
       )}
       title="Finalizado"
       aria-label="Finalizado"

@@ -1,0 +1,73 @@
+This is BibTeX, Version 0.99e (TeX Live 2026/Arch Linux)
+Capacity: max_strings=200000, hash_size=200000, hash_prime=170003
+The top-level auxiliary file: main.aux
+A level-1 auxiliary file: 00_pretextual.aux
+A level-1 auxiliary file: 01_introducao.aux
+A level-1 auxiliary file: 02_pesquisa.aux
+A level-1 auxiliary file: 03_trabalhos.aux
+A level-1 auxiliary file: 04_analise.aux
+A level-1 auxiliary file: 05_metodologia.aux
+A level-1 auxiliary file: 06_requisitos.aux
+A level-1 auxiliary file: 07_arquitetura.aux
+The style file: abnt-num.bst
+Reallocated singl_function (elt_size=8) to 100 items from 50.
+Reallocated singl_function (elt_size=8) to 100 items from 50.
+Reallocated singl_function (elt_size=8) to 100 items from 50.
+Reallocated singl_function (elt_size=8) to 100 items from 50.
+Reallocated wiz_functions (elt_size=8) to 6000 items from 3000.
+Reallocated singl_function (elt_size=8) to 100 items from 50.
+Reallocated singl_function (elt_size=8) to 100 items from 50.
+Reallocated singl_function (elt_size=8) to 100 items from 50.
+Database file #1: abntex2-options.bib
+Database file #2: referencias.bib
+Reallocated wiz_functions (elt_size=8) to 9000 items from 6000.
+Reallocated singl_function (elt_size=8) to 100 items from 50.
+Reallocated glb_str_ptr (elt_size=8) to 20 items from 10.
+Reallocated global_strs (elt_size=200001) to 20 items from 10.
+Reallocated glb_str_end (elt_size=8) to 20 items from 10.
++---------------------------------------------------------+
+| Estilo bibliográfico abnt-num.bst versão 1.42           |
+| Em caso de dúvidas ou problemas com este estilo procure |
+| http://abntex.codigolivre.org.br                        |
++---------------------------------------------------------+
+You've used 38 entries,
+            6464 wiz_defined-function locations,
+            1340 strings with 13941 characters,
+and the built_in function-call counts, 24530 in all, are:
+= -- 2060
+> -- 646
+< -- 17
++ -- 277
+- -- 201
+* -- 1557
+:= -- 3295
+add.period$ -- 173
+call.type$ -- 38
+change.case$ -- 293
+chr.to.int$ -- 61
+cite$ -- 37
+duplicate$ -- 1184
+empty$ -- 2195
+format.name$ -- 1020
+if$ -- 6022
+int.to.chr$ -- 4
+int.to.str$ -- 0
+missing$ -- 641
+newline$ -- 189
+num.names$ -- 148
+pop$ -- 854
+preamble$ -- 1
+purify$ -- 125
+quote$ -- 0
+skip$ -- 1450
+stack$ -- 1
+substring$ -- 838
+swap$ -- 502
+text.length$ -- 8
+text.prefix$ -- 0
+top$ -- 0
+type$ -- 3
+warning$ -- 0
+while$ -- 192
+width$ -- 0
+write$ -- 498

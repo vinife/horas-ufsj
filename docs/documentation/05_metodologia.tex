@@ -1,0 +1,71 @@
+% ---
+% Capitulo de metodologia
+% ---
+\chapter{Metodologia}
+\label{cap:metodologia}
+
+Este capítulo descreve como o trabalho foi conduzido: as etapas seguidas, a aplicação do desenvolvimento incremental, as tecnologias e ferramentas utilizadas e a forma de avaliação do sistema.
+
+
+
+\section{Etapas do trabalho}
+\label{sec:etapas}
+
+O trabalho foi organizado nas seguintes etapas:
+
+\begin{enumerate}
+  \item \textbf{Levantamento do contexto}: análise das instruções normativas e contato com os professores responsáveis e com a coordenação, para compreender o processo atual e suas dificuldades, conforme apresentado no \autoref{cap:analise-contexto};
+  \item \textbf{Definição dos requisitos}: identificação dos requisitos funcionais, não funcionais e das regras de negócio a partir das informações levantadas;
+  \item \textbf{Desenvolvimento incremental}: construção do sistema em incrementos sucessivos, validados em reuniões com o orientador;
+  \item \textbf{Avaliação}: verificação do atendimento aos requisitos e da qualidade da extração de dados realizada pelo módulo de inteligência artificial.
+\end{enumerate}
+
+
+\section{Processo de desenvolvimento}
+\label{sec:processo-desenvolvimento}
+
+O desenvolvimento seguiu o modelo incremental apresentado na \autoref{subsec:modelos-processo}. Esse modelo foi adotado porque os requisitos foram sendo compreendidos ao longo do projeto e o escopo se ampliou durante o desenvolvimento: o estágio foi incorporado após o planejamento inicial, e o módulo de inteligência artificial e as notificações por e-mail surgiram à medida que novas necessidades foram identificadas. O projeto teve origem na disciplina Oficina de Desenvolvimento de Software, na qual foi construída a primeira versão do sistema, o qual foi refeito e ampliado a partir de reuniões periódicas com o orientador. Em cada ciclo, surgiam novas funcionalidades a desenvolver, que eram implementadas, apresentadas na reunião seguinte e ajustadas conforme o retorno recebido. O orientador atuou como principal interessado na validação dos incrementos, e as dúvidas sobre as regras de cada modalidade foram esclarecidas diretamente com os professores responsáveis.
+
+
+\section{Tecnologias e ferramentas}
+\label{sec:tecnologias}
+
+O \autoref{quadro:tecnologias} apresenta as principais tecnologias empregadas no sistema e sua função. A forma como elas se organizam na arquitetura é detalhada no \autoref{cap:desenvolvimento}.
+
+\begin{quadro}[htb]
+\caption{Principais tecnologias utilizadas no sistema}
+\label{quadro:tecnologias}
+\centering
+\begin{tabular}{|p{4.2cm}|p{1.8cm}|p{8cm}|}
+\hline
+\textbf{Tecnologia} & \textbf{Versão} & \textbf{Função no sistema} \\ \hline
+Next.js \cite{nextjs} & 16.1 & Framework web do módulo principal (interface e servidor) \\ \hline
+React \cite{react} & 19.2 & Construção da interface por componentes \\ \hline
+TypeScript \cite{typescript} & 5 & Linguagem do módulo web, com tipagem estática \\ \hline
+Tailwind CSS \cite{tailwind} e Radix UI & 4 / 1.4 & Estilização e componentes de interface acessíveis \\ \hline
+PostgreSQL \cite{postgresql} & 16-alpine & Banco de dados relacional compartilhado \\ \hline
+Prisma \cite{prisma} & 7.3 & Mapeamento objeto-relacional e migrações do banco \\ \hline
+Redis \cite{redis} & 7-alpine & Armazenamento em memória das filas de tarefas e das sessões de usuário \\ \hline
+BullMQ \cite{bullmq} & 5 & Gerenciamento das filas de processamento assíncrono \\ \hline
+Python \cite{python} & 3.14 & Linguagem do módulo de inteligência artificial (\textit{worker}) \\ \hline
+Google Gemini API \cite{gemini} & 2.5-flash & Extração e pré-processamento dos dados dos documentos \\ \hline
+Gmail API \cite{gmailapi} e Google Cloud \cite{googlecloud} & --- & Envio dos avisos por e-mail a partir de uma conta institucional \\ \hline
+Google Drive API & v3 & Armazenamento dos documentos enviados pelos discentes \\ \hline
+\end{tabular}
+
+\end{quadro}
+
+Além dessas tecnologias, o desenvolvimento utilizou o Git para controle de versões, com o código hospedado no GitHub, o editor Visual Studio Code, o Docker para a execução local dos serviços, o Bun como gerenciador de pacotes e executor dos testes automatizados e o Mermaid para a elaboração dos diagramas.
+
+\section{Avaliação}
+\label{sec:avaliacao}
+
+A avaliação do sistema foi planejada em três frentes:
+
+\begin{itemize}
+  \item \textbf{Atendimento aos requisitos}: execução de testes funcionais para verificar se cada requisito definido no \autoref{cap:requisitos} foi implementado conforme especificado;
+  \item \textbf{Qualidade da extração de dados}: comparação entre os dados extraídos pelo módulo de inteligência artificial e os dados corretos de uma amostra de [N] documentos reais ou de teste, medindo a taxa de acerto por campo, como nome do estudante, carga horária, data e tipo de atividade;
+  \item \textbf{Validação com os interessados}: apresentação do sistema aos professores responsáveis pelas modalidades, para verificar se ele atende às necessidades do processo.
+\end{itemize}
+
+Os resultados dessa avaliação são apresentados no \autoref{cap:resultados}.

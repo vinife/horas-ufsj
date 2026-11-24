@@ -3,12 +3,12 @@
 import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ds/card";
-import { notify } from "@/components/ds/notification";
+import { notify } from "@/components/ds/feedback/notification";
 import {
   ExtensionAdminDialog,
   type AdminExtensionStudentRow,
-} from "@/components/ds/extension-admin-dialog";
-import { TableLoadingSkeleton } from "@/components/ds/table-loading-skeleton";
+} from "@/components/features/extensao/extension-admin-dialog";
+import { TableLoadingSkeleton } from "@/components/ds/data/table-loading-skeleton";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -18,26 +18,20 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { getAdminExtensionsAction } from "@/app/actions/admin/extensions";
+import { unwrap } from "@/lib/action-result";
 import { cn } from "@/lib/utils";
 
 type ExtensionAdminCardProps = {
   title?: string;
-  endpoint?: string;
   className?: string;
 };
 
-async function fetchStudents(
-  endpoint: string,
-): Promise<AdminExtensionStudentRow[]> {
-  const res = await fetch(endpoint, { credentials: "include" });
-  if (!res.ok) {
-    throw new Error("Failed to fetch extension projects");
-  }
-  const data = (await res.json()) as {
-    students?: AdminExtensionStudentRow[];
-  };
-  return data.students ?? [];
+async function fetchStudents(): Promise<AdminExtensionStudentRow[]> {
+  return unwrap(await getAdminExtensionsAction()).students;
 }
+
+const ADMIN_EXTENSIONS_QUERY_KEY = ["admin-extensions"] as const;
 
 function countPending(row: AdminExtensionStudentRow) {
   return row.projects.filter(
@@ -49,13 +43,10 @@ function countPending(row: AdminExtensionStudentRow) {
 
 export function ExtensionAdminCard({
   title = "Extensão",
-  endpoint = "/api/admin/extensions",
   className,
 }: ExtensionAdminCardProps) {
   const queryClient = useQueryClient();
-  const queryKey = React.useMemo(() => ["admin-extensions", endpoint], [
-    endpoint,
-  ]);
+  const queryKey = ADMIN_EXTENSIONS_QUERY_KEY;
   const hasShownLoadErrorRef = React.useRef(false);
   const [selectedStudent, setSelectedStudent] =
     React.useState<AdminExtensionStudentRow | null>(null);
@@ -63,7 +54,7 @@ export function ExtensionAdminCard({
 
   const { data: students, isLoading, isError } = useQuery({
     queryKey,
-    queryFn: () => fetchStudents(endpoint),
+    queryFn: fetchStudents,
   });
 
   React.useEffect(() => {

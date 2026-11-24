@@ -2,7 +2,12 @@
 
 import * as React from "react";
 import { Button } from "@/components/ds/button";
-import { NotificationBadge } from "@/components/ds/notification-badge";
+import { NotificationBadge } from "@/components/ds/badges/notification-badge";
+import {
+  ThemeIcon,
+  ThemeToggle,
+  useToggleTheme,
+} from "@/components/ds/theme-toggle";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -10,13 +15,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useAuthStore, type AuthUser } from "@/lib/auth-store";
+import {
+  useAuth,
+  type AuthStatus,
+  type AuthUser,
+} from "@/components/providers/auth-provider";
 import { cn } from "@/lib/utils";
-import { useClientStore } from "@/lib/client-store";
-import { useHydrated } from "@/lib/use-hydrated";
-import { useHeaderResponsiveStage } from "@/components/ds/use-header-responsive-stage";
+import { useHeaderResponsiveStage } from "@/components/layout/header/use-header-responsive-stage";
 import { LogOutIcon, MoreHorizontalIcon } from "lucide-react";
 import Image from "next/image";
 import styles from "./header.module.css";
@@ -36,13 +42,13 @@ type HeaderProps = {
   className?: string;
 };
 
-type AuthStatus = "loading" | "authed" | "guest";
-
 type HeaderTabsListProps = {
   tabs: HeaderTab[];
   selectedTab?: string;
   onTabChange?: (id: string) => void;
   compact: boolean;
+  /** Mobile: abas mais estreitas e contador sobreposto no canto da aba. */
+  tight?: boolean;
   hidden?: boolean;
   listRef?: React.Ref<HTMLDivElement>;
 };
@@ -52,6 +58,7 @@ function HeaderTabsList({
   selectedTab,
   onTabChange,
   compact,
+  tight = false,
   hidden,
   listRef,
 }: HeaderTabsListProps) {
@@ -71,6 +78,7 @@ function HeaderTabsList({
         className={cn(
           "items-center gap-1 justify-center px-1.5",
           !compact && styles.tabsFull,
+          tight && "gap-0.5 px-1",
         )}
       >
         {tabs.map((tab) => {
@@ -83,12 +91,21 @@ function HeaderTabsList({
               className={cn(
                 styles.trigger,
                 isActive ? styles.triggerActive : styles.triggerInactive,
+                // `!` vence os seletores `:not(#x)` do CSS module.
+                tight &&
+                  (isActive
+                    ? "px-3! text-[13px] max-[359px]:px-2! max-[359px]:text-xs"
+                    : "w-9! max-[359px]:w-8!"),
               )}
             >
               <span
                 className={cn(
                   styles.avatar,
                   isActive ? styles.avatarActive : styles.avatarInactive,
+                  // Na aba ativa o avatar colapsa para largura 0, mas a borda
+                  // (2px) e o gap do flex (0.5rem) ainda empurravam o rótulo
+                  // para a direita. `!` vence o CSS module (fora de @layer).
+                  isActive && "border-0! -me-2!",
                 )}
                 aria-hidden
               >
@@ -106,8 +123,13 @@ function HeaderTabsList({
               <NotificationBadge
                 count={tab.notificationCount ?? 0}
                 className={cn(
-                  "self-center",
-                  !isActive && (compact ? "hidden" : "hidden md:inline-flex"),
+                  tight
+                    ? "pointer-events-none absolute top-0 right-0 origin-top-right scale-75"
+                    : cn(
+                        "self-center",
+                        !isActive &&
+                          (compact ? "hidden" : "hidden md:inline-flex"),
+                      ),
                 )}
               />
             </TabsTrigger>
@@ -121,9 +143,6 @@ function HeaderTabsList({
 type HeaderRightFullProps = {
   authStatus: AuthStatus;
   authUser: AuthUser | null;
-  hydrated: boolean;
-  theme: string;
-  toggleTheme: () => void;
   onLogout?: () => void;
   hidden?: boolean;
   rootRef?: React.Ref<HTMLDivElement>;
@@ -132,9 +151,6 @@ type HeaderRightFullProps = {
 function HeaderRightFull({
   authStatus,
   authUser,
-  hydrated,
-  theme,
-  toggleTheme,
   onLogout,
   hidden,
   rootRef,
@@ -153,15 +169,7 @@ function HeaderRightFull({
           {authUser?.name ?? authUser?.email}
         </span>
       )}
-      <div className="flex h-9 items-center px-4">
-        <Switch
-          checked={hydrated ? theme === "dark" : false}
-          onCheckedChange={() => toggleTheme()}
-          aria-label="Alternar tema"
-          disabled={!hydrated}
-          className="translate-y-px"
-        />
-      </div>
+      <ThemeToggle />
 
       <Button intent="secondary" className="min-w-24 gap-2" onClick={onLogout}>
         <LogOutIcon />
@@ -172,18 +180,12 @@ function HeaderRightFull({
 }
 
 type HeaderRightNoNameProps = {
-  hydrated: boolean;
-  theme: string;
-  toggleTheme: () => void;
   onLogout?: () => void;
   hidden?: boolean;
   rootRef?: React.Ref<HTMLDivElement>;
 };
 
 function HeaderRightNoName({
-  hydrated,
-  theme,
-  toggleTheme,
   onLogout,
   hidden,
   rootRef,
@@ -197,15 +199,7 @@ function HeaderRightNoName({
         hidden && "invisible absolute left-0 top-0 pointer-events-none",
       )}
     >
-      <div className="flex h-9 items-center px-4">
-        <Switch
-          checked={hydrated ? theme === "dark" : false}
-          onCheckedChange={() => toggleTheme()}
-          aria-label="Alternar tema"
-          disabled={!hydrated}
-          className="translate-y-px"
-        />
-      </div>
+      <ThemeToggle />
 
       <Button intent="secondary" className="min-w-24 gap-2" onClick={onLogout}>
         <LogOutIcon />
@@ -248,13 +242,8 @@ export function Header({
   onLogout,
   className,
 }: HeaderProps) {
-  const hydrated = useHydrated();
-  const theme = useClientStore((state) => state.theme);
-  const toggleTheme = useClientStore((state) => state.toggleTheme);
-  const authStatus = useAuthStore((state) => state.status);
-  const authUser = useAuthStore((state) => state.user);
-  const setAuthUser = useAuthStore((state) => state.setUser);
-  const setAuthStatus = useAuthStore((state) => state.setStatus);
+  const toggleTheme = useToggleTheme();
+  const { status: authStatus, user: authUser } = useAuth();
 
   const headerRef = React.useRef<HTMLElement>(null);
   const logoRef = React.useRef<HTMLDivElement>(null);
@@ -263,32 +252,6 @@ export function Header({
   const rightFullProbeRef = React.useRef<HTMLDivElement>(null);
   const rightNoNameProbeRef = React.useRef<HTMLDivElement>(null);
   const rightMobileProbeRef = React.useRef<HTMLButtonElement>(null);
-
-  React.useEffect(() => {
-    if (!hydrated) return;
-    document.documentElement.classList.toggle("dark", theme === "dark");
-  }, [hydrated, theme]);
-
-  React.useEffect(() => {
-    if (!hydrated) return;
-    if (authStatus !== "loading") return;
-    let cancelled = false;
-
-    fetch("/api/auth/session")
-      .then((res) => res.json())
-      .then((data) => {
-        if (cancelled) return;
-        setAuthUser(data?.user ?? null);
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setAuthStatus("guest");
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [hydrated, authStatus, setAuthStatus, setAuthUser]);
 
   const safeTabs = tabs;
   const selectedTab = activeTabId ?? safeTabs[0]?.id;
@@ -308,27 +271,44 @@ export function Header({
     <header
       ref={headerRef}
       className={cn(
-        "relative grid w-full grid-cols-[1fr_auto_1fr] items-center border-b border-border bg-background",
+        // overflow-x-clip: as sondas de medição invisíveis (absolute) têm a
+        // largura total das abas e, sem o clip, alargam a página no mobile.
+        "relative grid w-full grid-cols-[1fr_auto_1fr] items-center overflow-x-clip border-b border-border bg-sidebar text-sidebar-foreground",
         "min-h-16 gap-4 px-4 py-3",
+        // Mobile: colunas laterais só com a largura do conteúdo (logo e
+        // menu), abas com o restante — tudo numa linha só.
+        stage === "mobile" &&
+          "grid-cols-[auto_minmax(0,1fr)_auto] gap-2 px-3 max-[359px]:gap-1.5 max-[359px]:px-2",
         className,
       )}
     >
-      <div ref={logoRef} className="flex min-w-0 items-center gap-3 justify-self-start">
+      <div
+        ref={logoRef}
+        className="col-start-1 row-start-1 flex min-w-0 items-center gap-3 justify-self-start"
+      >
         <Image
           src="/Ccomp.png"
           alt="Logo"
           width={32}
           height={32}
-          className="size-8 object-cover"
+          className="size-8 object-cover max-[359px]:size-7"
         />
       </div>
 
-      <div className="flex items-center justify-center justify-self-center">
+      <div
+        className={cn(
+          "flex items-center justify-center justify-self-center",
+          // Em telas muito estreitas (< ~350px) as abas rolam por toque.
+          stage === "mobile" &&
+            "max-w-full min-w-0 overflow-x-auto scrollbar-none",
+        )}
+      >
         <HeaderTabsList
           tabs={safeTabs}
           selectedTab={selectedTab}
           onTabChange={onTabChange}
           compact={stage !== "full"}
+          tight={stage === "mobile"}
         />
       </div>
 
@@ -336,17 +316,11 @@ export function Header({
         <HeaderRightFull
           authStatus={authStatus}
           authUser={authUser}
-          hydrated={hydrated}
-          theme={theme}
-          toggleTheme={toggleTheme}
           onLogout={onLogout}
         />
       )}
       {stage === "compact-tabs-no-name" && (
         <HeaderRightNoName
-          hydrated={hydrated}
-          theme={theme}
-          toggleTheme={toggleTheme}
           onLogout={onLogout}
         />
       )}
@@ -355,7 +329,7 @@ export function Header({
           <DropdownMenuTrigger asChild>
             <Button
               intent="secondary"
-              className="size-10 min-w-0 justify-self-end rounded-full p-0"
+              className="col-start-3 row-start-1 size-10 min-w-0 justify-self-end rounded-full p-0"
               aria-label="Abrir menu"
             >
               <MoreHorizontalIcon className="size-5" />
@@ -378,15 +352,17 @@ export function Header({
               </>
             ) : null}
 
-            <div className="flex items-center justify-between rounded-xl px-3 py-2 text-sm">
-              <span>Modo escuro</span>
-              <Switch
-                checked={hydrated ? theme === "dark" : false}
-                onCheckedChange={() => toggleTheme()}
-                aria-label="Alternar tema"
-                disabled={!hydrated}
-              />
-            </div>
+            <DropdownMenuItem
+              onSelect={(event) => {
+                // Mantém o menu aberto para o usuário ver a troca.
+                event.preventDefault();
+                toggleTheme();
+              }}
+            >
+              <ThemeIcon />
+              <span className="dark:hidden">Tema escuro</span>
+              <span className="hidden dark:inline">Tema claro</span>
+            </DropdownMenuItem>
 
             {onLogout ? (
               <>
@@ -408,17 +384,11 @@ export function Header({
       <HeaderRightFull
         authStatus={authStatus}
         authUser={authUser}
-        hydrated={hydrated}
-        theme={theme}
-        toggleTheme={toggleTheme}
         onLogout={onLogout}
         hidden
         rootRef={rightFullProbeRef}
       />
       <HeaderRightNoName
-        hydrated={hydrated}
-        theme={theme}
-        toggleTheme={toggleTheme}
         onLogout={onLogout}
         hidden
         rootRef={rightNoNameProbeRef}

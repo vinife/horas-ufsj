@@ -35,4 +35,37 @@ export async function register() {
   worker.on("error", (error) => {
     console.error("[EmailWorker] Erro no worker de emails:", error);
   });
+
+  // E-mails de novidades (RF22) e lembretes de prazo (RF23), agendados.
+  const {
+    SCHEDULED_EMAILS_QUEUE,
+    redisConnection,
+    runScheduledEmailJob,
+    scheduleEmailJobs,
+  } = await import("@/lib/email/schedules");
+
+  const scheduledWorker = new Worker(
+    SCHEDULED_EMAILS_QUEUE,
+    async (job) => {
+      await runScheduledEmailJob(job.name);
+    },
+    { connection: redisConnection },
+  );
+
+  scheduledWorker.on("failed", (job, error) => {
+    console.error(
+      `[ScheduledEmails] Falha na tarefa ${job?.name} (job ${job?.id}):`,
+      error,
+    );
+  });
+
+  scheduledWorker.on("error", (error) => {
+    console.error("[ScheduledEmails] Erro no worker agendado:", error);
+  });
+
+  try {
+    await scheduleEmailJobs();
+  } catch (error) {
+    console.error("[ScheduledEmails] Falha ao registrar os agendamentos:", error);
+  }
 }

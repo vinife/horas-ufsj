@@ -1,0 +1,57 @@
+---
+title: Casos de Uso — Extensão
+config:
+  theme: default
+---
+flowchart LR
+    Aluno["👤 Aluno"]
+    Adm["👤 Admin. Extensão<br/>(canManageExtensao)"]
+    Drive["«sistema»<br/>Google Drive"]
+    Mail["«sistema»<br/>Serviço de E-mail"]
+
+    subgraph Sistema["Sistema horas-ufsj — Extensão"]
+        UC1(["Cadastrar projeto<br/>de extensão"])
+        UC2(["Corrigir e reenviar<br/>projeto rejeitado"])
+        UC3(["Consultar projetos<br/>e status"])
+        UC4(["Enviar certificado de<br/>conclusão do projeto"])
+        UC_Store(["Armazenar arquivo"])
+
+        UC5(["Listar alunos e<br/>projetos de extensão"])
+        UC6(["Aprovar / Rejeitar<br/>projeto"])
+        UC7(["Aprovar / Rejeitar<br/>certificado do projeto"])
+        UC7a(["Definir horas<br/>validadas"])
+        UC_Fb(["Registrar feedback"])
+        UC8(["Notificar aluno<br/>por e-mail"])
+        UC9(["Notificar marcos<br/>de horas (330h)"])
+    end
+
+    Aluno --> UC1
+    Aluno --> UC2
+    Aluno --> UC3
+    Aluno --> UC4
+    UC4 -.->|"«include»"| UC_Store
+    UC_Store --> Drive
+
+    Adm --> UC5
+    Adm --> UC6
+    Adm --> UC7
+    UC7 -.->|"«include»<br/>[aprovação]"| UC7a
+    UC_Fb -.->|"«extend»<br/>[rejeição]"| UC6
+    UC_Fb -.->|"«extend»<br/>[rejeição]"| UC7
+    UC6 -.->|"«include»"| UC8
+    UC7 -.->|"«include»"| UC8
+    UC9 -.->|"«extend»<br/>[marco atingido]"| UC7
+    UC8 --> Mail
+    UC9 --> Mail
+
+    N1["📝 Só permitido com o projeto ACTIVE.<br/>Aprovação do certificado conclui o<br/>projeto (COMPLETED)."]
+    N1 -.- UC4
+
+    classDef actor fill:#fff,stroke:#333,color:#000
+    classDef system fill:#eef,stroke:#557,stroke-dasharray:4 2,color:#000
+    classDef uc fill:#fefece,stroke:#a80036,color:#000
+    classDef note fill:#fbfb77,stroke:#999,color:#000
+    class Aluno,Adm actor
+    class Drive,Mail system
+    class UC1,UC2,UC3,UC4,UC_Store,UC5,UC6,UC7,UC7a,UC_Fb,UC8,UC9 uc
+    class N1 note

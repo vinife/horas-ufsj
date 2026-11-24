@@ -1,0 +1,53 @@
+@startuml 06c-casos-de-uso-extensao
+title Casos de Uso — Extensão
+
+left to right direction
+skinparam backgroundColor #FFFFFF
+
+actor Aluno
+actor "Admin. Extensão\n(canManageExtensao)" as Adm
+actor "Google Drive" as Drive <<sistema>>
+actor "Serviço de E-mail" as Mail <<sistema>>
+
+rectangle "Sistema horas-ufsj — Extensão" {
+  usecase "Cadastrar projeto\nde extensão" as UC1
+  usecase "Corrigir e reenviar\nprojeto rejeitado" as UC2
+  usecase "Consultar projetos\ne status" as UC3
+  usecase "Enviar certificado de\nconclusão do projeto" as UC4
+  usecase "Armazenar arquivo" as UC_Store
+
+  usecase "Listar alunos e\nprojetos de extensão" as UC5
+  usecase "Aprovar / Rejeitar\nprojeto" as UC6
+  usecase "Aprovar / Rejeitar\ncertificado do projeto" as UC7
+  usecase "Definir horas\nvalidadas" as UC7a
+  usecase "Registrar feedback" as UC_Fb
+  usecase "Notificar aluno\npor e-mail" as UC8
+  usecase "Notificar marcos\nde horas (330h)" as UC9
+}
+
+Aluno --> UC1
+Aluno --> UC2
+Aluno --> UC3
+Aluno --> UC4
+UC4 ..> UC_Store : <<include>>
+UC_Store --> Drive
+
+Adm --> UC5
+Adm --> UC6
+Adm --> UC7
+UC7 ..> UC7a : <<include>>\n[aprovação]
+UC_Fb .up.> UC6 : <<extend>>\n[rejeição]
+UC_Fb .up.> UC7 : <<extend>>\n[rejeição]
+UC6 ..> UC8 : <<include>>
+UC7 ..> UC8 : <<include>>
+UC9 .up.> UC7 : <<extend>>\n[marco atingido]
+UC8 --> Mail
+UC9 --> Mail
+
+note bottom of UC4
+  Só permitido com o projeto ACTIVE.
+  Aprovação do certificado conclui o
+  projeto (COMPLETED).
+end note
+
+@enduml

@@ -3,8 +3,8 @@
 import * as React from "react";
 import { Save } from "lucide-react";
 import { Button } from "@/components/ds/button";
-import { notify } from "@/components/ds/notification";
-import type { ExtensionProjectPayload } from "@/components/ds/extension-card";
+import { notify } from "@/components/ds/feedback/notification";
+import type { ExtensionProjectPayload } from "@/components/features/extensao/extension-card";
 import {
   Dialog,
   DialogContent,
@@ -17,7 +17,11 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 
-const EXTENSIONS_ENDPOINT = "/api/student/extensions";
+import {
+  createExtensionProjectAction,
+  resubmitExtensionProjectAction,
+} from "@/app/actions/student/extensions";
+import { unwrap } from "@/lib/action-result";
 
 type ExtensionProjectFormDialogMode = "create" | "edit";
 
@@ -104,33 +108,21 @@ export function ExtensionProjectFormDialog({
 
     setIsSubmitting(true);
     try {
-      const res = await fetch(
-        mode === "create"
-          ? EXTENSIONS_ENDPOINT
-          : `${EXTENSIONS_ENDPOINT}/${project?.id}`,
-        {
-          method: mode === "create" ? "POST" : "PATCH",
-          credentials: "include",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            title,
-            coordinatorName,
-            coordinatorEmail,
-            coordinatorInstitution,
-            workPlan,
-          }),
-        },
-      );
-
-      const data = (await res.json().catch(() => null)) as {
-        error?: string;
-      } | null;
-
-      if (!res.ok) {
-        throw new Error(
-          data?.error ?? "Não foi possível enviar a proposta de extensão.",
-        );
+      const input = {
+        title,
+        coordinatorName,
+        coordinatorEmail,
+        coordinatorInstitution,
+        workPlan,
+      };
+      if (mode === "edit" && !project) {
+        throw new Error("Projeto de extensão não encontrado.");
       }
+      unwrap(
+        mode === "create"
+          ? await createExtensionProjectAction(input)
+          : await resubmitExtensionProjectAction(project!.id, input),
+      );
 
       notify.success(
         "Proposta enviada",

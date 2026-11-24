@@ -1,0 +1,23 @@
+# Segredos — nunca entram na imagem (vêm do env_file do compose em runtime)
+.env
+.env.*
+*.pem
+client_secret*.json
+*service-account*.json
+
+# Artefatos locais
+node_modules
+.next
+tsconfig.tsbuildinfo
+npm-debug.log*
+.git
+.claude
+.vscode
+
+# Não fazem parte do app web
+worker-ia
+diagrams
+docs
+Dockerfile
+docker-compose*.yml
+package-lock.json

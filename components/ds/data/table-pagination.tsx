@@ -49,7 +49,9 @@ function getPageLinks(currentPage: number, totalPages: number) {
 export function useAutoPageSize({
   tableViewportRef,
   setPageSize,
-  minPageSize = 5,
+  // Mínimo baixo: com 5, telas baixas (celular) recebiam mais linhas do que
+  // cabem e a área da tabela ganhava uma barra de rolagem vertical.
+  minPageSize = 3,
   maxPageSize = 50,
   dependencies = [],
 }: AutoPageSizeOptions) {

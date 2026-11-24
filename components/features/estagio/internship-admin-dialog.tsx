@@ -17,14 +17,14 @@ import {
   User,
 } from "lucide-react";
 import { Button } from "@/components/ds/button";
-import { FileViewer } from "@/components/ds/file-viewer";
-import { notify } from "@/components/ds/notification";
-import { UploadInput } from "@/components/ds/uploadinput";
+import { FileViewer } from "@/components/shared/file-viewer/file-viewer";
+import { notify } from "@/components/ds/feedback/notification";
+import { UploadInput } from "@/components/shared/upload-input";
 import type {
   InternshipDocumentPayload,
   InternshipSubmissionFilePayload,
   InternshipSubmissionPayload,
-} from "@/components/ds/internshipcard";
+} from "@/components/features/estagio/internship-card";
 import { Badge } from "@/components/ui/badge";
 import {
   Accordion,
@@ -645,7 +645,7 @@ export function InternshipAdminDialog({
                   type="number"
                   min={0}
                   inputMode="numeric"
-                  className="min-h-11 w-32"
+                  className="min-h-11 sm:min-h-9 w-32"
                   value={hoursInput}
                   onChange={(event) => setHoursInput(event.target.value)}
                 />
@@ -655,7 +655,7 @@ export function InternshipAdminDialog({
                   intent="primary"
                   disabled={isSavingHours || !certificateReady}
                   onClick={handleSaveHours}
-                  className="min-h-11 gap-2"
+                  className="min-h-11 sm:min-h-9 gap-2"
                 >
                   {isSavingHours ? (
                     <>
@@ -702,7 +702,7 @@ export function InternshipAdminDialog({
           ) : null}
 
           {!internship || entries.length === 0 ? (
-            <div className="rounded-md border p-4 text-sm text-muted-foreground">
+            <div className="rounded-lg border p-4 text-sm text-muted-foreground">
               Nenhuma submissão registrada.
             </div>
           ) : (
@@ -754,7 +754,7 @@ export function InternshipAdminDialog({
                               {isPending ? (
                                 <>
                                   {entry.data.kind === "EXTENSION" && internship ? (
-                                    <div className="grid gap-3 rounded-md border bg-muted/30 p-3">
+                                    <div className="grid gap-3 rounded-lg border bg-muted/30 p-3">
                                       <InfoRow
                                         icon={CalendarCheck}
                                         label="Período aprovado atual"
@@ -776,11 +776,11 @@ export function InternshipAdminDialog({
                                       }}
                                       className="grid grid-cols-2 gap-2 sm:gap-3"
                                     >
-                                      <label className="flex min-h-11 items-center gap-2 rounded-md border px-3 py-2 text-sm">
+                                      <label className="flex min-h-11 sm:min-h-9 items-center gap-2 rounded-md border px-3 py-2 text-sm">
                                         <RadioGroupItem value="allow" />
                                         Assinar e aprovar
                                       </label>
-                                      <label className="flex min-h-11 items-center gap-2 rounded-md border px-3 py-2 text-sm">
+                                      <label className="flex min-h-11 sm:min-h-9 items-center gap-2 rounded-md border px-3 py-2 text-sm">
                                         <RadioGroupItem value="deny" />
                                         Negar
                                       </label>
@@ -927,7 +927,7 @@ export function InternshipAdminDialog({
                                   </div>
                                 </>
                               ) : (
-                                <div className="grid gap-3 rounded-md border bg-muted/30 p-3">
+                                <div className="grid gap-3 rounded-lg border bg-muted/30 p-3">
                                   {entry.data.status === "APPROVED" ? (
                                     <>
                                       <InfoRow
@@ -986,11 +986,11 @@ export function InternshipAdminDialog({
                                   }}
                                   className="grid grid-cols-2 gap-2 sm:gap-3"
                                 >
-                                  <label className="flex min-h-11 items-center gap-2 rounded-md border px-3 py-2 text-sm">
+                                  <label className="flex min-h-11 sm:min-h-9 items-center gap-2 rounded-md border px-3 py-2 text-sm">
                                     <RadioGroupItem value="allow" />
                                     Aprovar
                                   </label>
-                                  <label className="flex min-h-11 items-center gap-2 rounded-md border px-3 py-2 text-sm">
+                                  <label className="flex min-h-11 sm:min-h-9 items-center gap-2 rounded-md border px-3 py-2 text-sm">
                                     <RadioGroupItem value="deny" />
                                     Negar
                                   </label>
@@ -1053,7 +1053,7 @@ export function InternshipAdminDialog({
                               isSavingReview || reviewState.decision === null
                             }
                             onClick={() => handleReviewSave(entry)}
-                            className="min-h-11 w-full gap-2 sm:w-auto sm:min-w-32"
+                            className="min-h-11 sm:min-h-9 w-full gap-2 sm:w-auto sm:min-w-32"
                           >
                             {isSavingReview ? (
                               <>

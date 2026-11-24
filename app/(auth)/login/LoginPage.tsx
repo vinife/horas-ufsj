@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { notify } from "@/components/ds/notification";
+import { notify } from "@/components/ds/feedback/notification";
 import { useSearchParams } from "next/navigation";
 import { Card } from "@/components/ds/card";
 import { Button } from "@/components/ds/button";
@@ -75,7 +75,7 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-dvh bg-background sm:flex sm:items-center sm:justify-center sm:p-6">
-      <Card className="flex min-h-dvh w-full flex-col justify-center rounded-none border-0 shadow-none sm:min-h-0 sm:max-w-md sm:rounded-3xl sm:border sm:shadow-sm">
+      <Card className="flex min-h-dvh w-full flex-col justify-center rounded-none border-0 shadow-none sm:min-h-0 sm:max-w-md sm:rounded-2xl sm:border sm:shadow-sm">
         <Card.Header>
           <Card.Title className="text-center text-xl font-semibold tracking-tight">
             Entrega de Certificado de Horas

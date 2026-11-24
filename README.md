@@ -29,8 +29,33 @@ To learn more about Next.js, take a look at the following resources:
 
 You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
 
-## Deploy on Vercel
+## Docker (produção)
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+O monorepo tem dois serviços próprios: o app Next.js (`Dockerfile`) e o worker de IA
+(`worker-ia/Dockerfile`). O `docker-compose.yml` sobe tudo:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Serviço | Função |
+|---|---|
+| `postgres` | banco (só rede interna) |
+| `redis` | filas BullMQ `certificados` e `emails` (só rede interna) |
+| `migrate` | roda `prisma migrate deploy` e termina |
+| `web` | app Next.js na porta 3000 (sobe após o `migrate`) |
+| `worker` | worker de IA (sobe após o `migrate`) |
+
+```bash
+cp .env.example .env        # preencha (inclui POSTGRES_PASSWORD e GEMINI_API_KEY)
+docker compose up -d --build
+docker compose ps
+docker compose logs -f worker
+```
+
+Atualizar após um `git pull`: `docker compose up -d --build` (o `migrate` roda de novo
+e só aplica migrations pendentes).
+
+### Desenvolvimento local
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis
+bun dev                                       # app
+cd worker-ia && uv run python -m src.main     # worker de IA (opcional)
+```

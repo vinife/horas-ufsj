@@ -1,0 +1,33 @@
+---
+config:
+  theme: default
+---
+flowchart TB
+    subgraph Servidor["Servidor de Produção"]
+        subgraph Web["Container: ufsj_web"]
+            WebApp["Next.js App<br/>(porta 3000)"]
+        end
+        subgraph Postgres["Container: ufsj_postgres"]
+            PG[("PostgreSQL 16")]
+        end
+        subgraph Redis["Container: ufsj_redis"]
+            RedisQ[["Redis 7"]]
+        end
+        subgraph WorkerNode["Worker Python<br/>(executado separadamente)"]
+            WorkerApp["worker-ia"]
+        end
+    end
+
+    Drive{{"Google Drive API"}}
+    Gemini{{"Gemini API"}}
+
+    WebApp -->|DATABASE_URL| PG
+    WebApp -->|"REDIS_URL (enfileira jobs)"| RedisQ
+    WorkerApp -->|consome jobs| RedisQ
+    WorkerApp -->|"atualiza certificados<br/>(conexão direta)"| PG
+    WorkerApp -->|download de arquivos| Drive
+    WorkerApp -->|análise de certificados| Gemini
+    WebApp -->|upload de arquivos| Drive
+
+
+    style WorkerNode fill:#ffffe0,stroke:#999,color:#000

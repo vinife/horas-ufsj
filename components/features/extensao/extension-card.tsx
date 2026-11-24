@@ -5,16 +5,19 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { Card } from "@/components/ds/card";
 import { Button } from "@/components/ds/button";
-import { notify } from "@/components/ds/notification";
-import { ExtensionProjectFormDialog } from "@/components/ds/extension-project-form-dialog";
-import { ExtensionCertificateUploadDialog } from "@/components/ds/extension-certificate-upload-dialog";
+import { notify } from "@/components/ds/feedback/notification";
+import { ExtensionProjectFormDialog } from "@/components/features/extensao/extension-project-form-dialog";
+import { ExtensionCertificateUploadDialog } from "@/components/features/extensao/extension-certificate-upload-dialog";
+import { HoursMeterSummary } from "@/components/ds/data/hours-meter";
 import { Badge } from "@/components/ui/badge";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { Spinner } from "@/components/ui/spinner";
+import { Skeleton } from "@/components/ui/skeleton";
+import { getStudentExtensionsAction } from "@/app/actions/student/extensions";
+import { unwrap } from "@/lib/action-result";
 import { cn } from "@/lib/utils";
 
 export type ExtensionCertificatePayload = {
@@ -41,7 +44,6 @@ export type ExtensionProjectPayload = {
 
 type ExtensionCardProps = {
   title?: string;
-  endpoint?: string;
   className?: string;
 };
 
@@ -49,16 +51,14 @@ type FormDialogState =
   | { mode: "create" }
   | { mode: "edit"; project: ExtensionProjectPayload };
 
-async function fetchProjects(
-  endpoint: string,
-): Promise<ExtensionProjectPayload[]> {
-  const res = await fetch(endpoint, { credentials: "include" });
-  if (!res.ok) {
-    throw new Error("Failed to fetch extension projects");
-  }
-  const data = (await res.json()) as { projects?: ExtensionProjectPayload[] };
-  return data.projects ?? [];
+async function fetchProjects(): Promise<{
+  projects: ExtensionProjectPayload[];
+  limit: number;
+}> {
+  return unwrap(await getStudentExtensionsAction());
 }
+
+const EXTENSION_PROJECTS_QUERY_KEY = ["extension-projects"] as const;
 
 function formatDate(input: string) {
   const date = new Date(input);
@@ -182,13 +182,10 @@ function ProjectCard({
 
 export function ExtensionCard({
   title = "Extensão",
-  endpoint = "/api/student/extensions",
   className,
 }: ExtensionCardProps) {
   const queryClient = useQueryClient();
-  const queryKey = React.useMemo(() => ["extension-projects", endpoint], [
-    endpoint,
-  ]);
+  const queryKey = EXTENSION_PROJECTS_QUERY_KEY;
   const hasShownLoadErrorRef = React.useRef(false);
 
   const [formDialog, setFormDialog] = React.useState<FormDialogState | null>(
@@ -197,10 +194,22 @@ export function ExtensionCard({
   const [certificateDialogProject, setCertificateDialogProject] =
     React.useState<ExtensionProjectPayload | null>(null);
 
-  const { data: projects, isLoading, isError } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey,
-    queryFn: () => fetchProjects(endpoint),
+    queryFn: fetchProjects,
   });
+  const projects = data?.projects;
+  const approvedHours = React.useMemo(
+    () =>
+      (projects ?? []).reduce(
+        (total, project) =>
+          project.certificate?.status === "APPROVED"
+            ? total + (project.certificate.hours ?? 0)
+            : total,
+        0,
+      ),
+    [projects],
+  );
 
   React.useEffect(() => {
     if (!isError) {
@@ -232,6 +241,13 @@ export function ExtensionCard({
       </Card.Header>
 
       <Card.Content className="space-y-4">
+        {/* Só aparece depois da primeira aprovação. */}
+        {data && approvedHours > 0 && (
+          <div className="rounded-lg border bg-muted/30 p-4 shadow-sm">
+            <HoursMeterSummary approved={approvedHours} limit={data.limit} />
+          </div>
+        )}
+
         <div className="flex justify-center">
           <Button
             intent="primary"
@@ -244,8 +260,19 @@ export function ExtensionCard({
         </div>
 
         {isLoading ? (
-          <div className="flex items-center justify-center rounded-lg border bg-muted/30 p-6">
-            <Spinner className="size-5 text-muted-foreground" />
+          <div className="grid gap-3" aria-busy="true" aria-label="Carregando projetos">
+            {Array.from({ length: 2 }, (_, index) => (
+              <div key={index} className="grid gap-3 rounded-lg border p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="w-full space-y-2">
+                    <Skeleton className="h-4 w-2/3" />
+                    <Skeleton className="h-3 w-5/6" />
+                  </div>
+                  <Skeleton className="h-5 w-20 shrink-0 rounded-sm" />
+                </div>
+                <Skeleton className="h-8 w-40" />
+              </div>
+            ))}
           </div>
         ) : !projects || projects.length === 0 ? (
           <div className="flex flex-col items-center gap-1 rounded-lg border bg-muted/30 p-6 text-center">

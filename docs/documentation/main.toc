@@ -1,0 +1,70 @@
+\changetocdepth {4}
+\babel@toc {brazil}{}\relax 
+\setlength {\cftchapterindent }{\cftlastnumwidth } \setlength {\cftchapternumwidth }{2em}
+\setlength {\cftchapterindent }{\cftlastnumwidth } \setlength {\cftchapternumwidth }{2em}
+\setlength {\cftchapterindent }{\cftlastnumwidth } \setlength {\cftchapternumwidth }{2em}
+\setlength {\cftchapterindent }{\cftlastnumwidth } \setlength {\cftchapternumwidth }{2em}
+\setlength {\cftchapterindent }{0em} \setlength {\cftchapternumwidth }{\cftlastnumwidth }
+\contentsline {chapter}{\chapternumberline {1}\MakeTextUppercase []{Introdução}}{10}{chapter.1}%
+\contentsline {section}{\numberline {1.1}Contextualização}{10}{section.1.1}%
+\contentsline {section}{\numberline {1.2}Problema}{10}{section.1.2}%
+\contentsline {section}{\numberline {1.3}Objetivos}{11}{section.1.3}%
+\contentsline {subsection}{\numberline {1.3.1}Objetivo Geral}{11}{subsection.1.3.1}%
+\contentsline {subsection}{\numberline {1.3.2}Objetivos Específicos}{11}{subsection.1.3.2}%
+\contentsline {section}{\numberline {1.4}Justificativa}{11}{section.1.4}%
+\contentsline {section}{\numberline {1.5}Estrutura do Trabalho}{12}{section.1.5}%
+\setlength {\cftchapterindent }{0em} \setlength {\cftchapternumwidth }{\cftlastnumwidth }
+\contentsline {chapter}{\chapternumberline {2}\MakeTextUppercase []{Fundamentação Teórica}}{13}{chapter.2}%
+\contentsline {section}{\numberline {2.1}Engenharia de software e requisitos}{13}{section.2.1}%
+\contentsline {subsection}{\numberline {2.1.1}Modelos de processo de software}{13}{subsection.2.1.1}%
+\contentsline {subsection}{\numberline {2.1.2}Engenharia de requisitos}{13}{subsection.2.1.2}%
+\contentsline {subsection}{\numberline {2.1.3}Técnicas de elicitação}{14}{subsection.2.1.3}%
+\contentsline {section}{\numberline {2.2}Arquitetura de software}{14}{section.2.2}%
+\contentsline {subsection}{\numberline {2.2.1}Monólito, microsserviços e arquitetura baseada em serviços}{14}{subsection.2.2.1}%
+\contentsline {subsection}{\numberline {2.2.2}Processamento assíncrono e filas de mensagens}{14}{subsection.2.2.2}%
+\contentsline {section}{\numberline {2.3}Inteligência artificial na extração de informações de documentos}{15}{section.2.3}%
+\setlength {\cftchapterindent }{0em} \setlength {\cftchapternumwidth }{\cftlastnumwidth }
+\contentsline {chapter}{\chapternumberline {3}\MakeTextUppercase []{Trabalhos Relacionados}}{16}{chapter.3}%
+\contentsline {section}{\numberline {3.1}SIGAA}{16}{section.3.1}%
+\contentsline {section}{\numberline {3.2}PWAC-IFRS}{16}{section.3.2}%
+\contentsline {section}{\numberline {3.3}Solução comercial: Dynadok}{17}{section.3.3}%
+\contentsline {section}{\numberline {3.4}Análise comparativa}{17}{section.3.4}%
+\setlength {\cftchapterindent }{0em} \setlength {\cftchapternumwidth }{\cftlastnumwidth }
+\contentsline {chapter}{\chapternumberline {4}\MakeTextUppercase []{Análise do Contexto e do Processo Atual}}{19}{chapter.4}%
+\contentsline {section}{\numberline {4.1}Levantamento das informações}{19}{section.4.1}%
+\contentsline {section}{\numberline {4.2}Atores do processo}{20}{section.4.2}%
+\contentsline {section}{\numberline {4.3}Regras de cada modalidade}{20}{section.4.3}%
+\contentsline {subsection}{\numberline {4.3.1}Atividades complementares}{20}{subsection.4.3.1}%
+\contentsline {subsection}{\numberline {4.3.2}Extensão}{21}{subsection.4.3.2}%
+\contentsline {subsection}{\numberline {4.3.3}Estágio}{21}{subsection.4.3.3}%
+\contentsline {section}{\numberline {4.4}Processo atual}{21}{section.4.4}%
+\contentsline {section}{\numberline {4.5}Problemas identificados}{22}{section.4.5}%
+\contentsline {section}{\numberline {4.6}Processo proposto}{23}{section.4.6}%
+\setlength {\cftchapterindent }{0em} \setlength {\cftchapternumwidth }{\cftlastnumwidth }
+\contentsline {chapter}{\chapternumberline {5}\MakeTextUppercase []{Metodologia}}{24}{chapter.5}%
+\contentsline {section}{\numberline {5.1}Etapas do trabalho}{24}{section.5.1}%
+\contentsline {section}{\numberline {5.2}Processo de desenvolvimento}{24}{section.5.2}%
+\contentsline {section}{\numberline {5.3}Tecnologias e ferramentas}{25}{section.5.3}%
+\contentsline {section}{\numberline {5.4}Avaliação}{25}{section.5.4}%
+\setlength {\cftchapterindent }{0em} \setlength {\cftchapternumwidth }{\cftlastnumwidth }
+\contentsline {chapter}{\chapternumberline {6}\MakeTextUppercase []{Requisitos e Modelagem}}{27}{chapter.6}%
+\contentsline {section}{\numberline {6.1}Perfis de usuário}{27}{section.6.1}%
+\contentsline {section}{\numberline {6.2}Requisitos funcionais}{27}{section.6.2}%
+\contentsline {subsection}{\numberline {6.2.1}Notificações}{27}{subsection.6.2.1}%
+\contentsline {section}{\numberline {6.3}Requisitos não funcionais}{29}{section.6.3}%
+\contentsline {section}{\numberline {6.4}Regras de negócio}{30}{section.6.4}%
+\contentsline {section}{\numberline {6.5}Casos de uso}{30}{section.6.5}%
+\contentsline {section}{\numberline {6.6}Modelagem de dados}{31}{section.6.6}%
+\setlength {\cftchapterindent }{0em} \setlength {\cftchapternumwidth }{\cftlastnumwidth }
+\contentsline {chapter}{\chapternumberline {7}\MakeTextUppercase []{Arquitetura e Desenvolvimento}}{34}{chapter.7}%
+\contentsline {section}{\numberline {7.1}Visão geral da arquitetura}{34}{section.7.1}%
+\contentsline {section}{\numberline {7.2}Módulo web}{35}{section.7.2}%
+\contentsline {section}{\numberline {7.3}Módulo de inteligência artificial}{35}{section.7.3}%
+\contentsline {section}{\numberline {7.4}Fluxo de processamento}{36}{section.7.4}%
+\contentsline {section}{\numberline {7.5}Notificações por e-mail}{40}{section.7.5}%
+\contentsline {section}{\numberline {7.6}Segurança e controle de acesso}{40}{section.7.6}%
+\contentsline {section}{\numberline {7.7}Implantação}{41}{section.7.7}%
+\contentsline {section}{\numberline {7.8}Telas do sistema}{42}{section.7.8}%
+\vspace {\cftbeforechapterskip }
+\setlength {\cftchapterindent }{\cftlastnumwidth } \setlength {\cftchapternumwidth }{2em}
+\contentsline {chapter}{\MakeTextUppercase []{Refer\^encias}}{44}{section*.12}%

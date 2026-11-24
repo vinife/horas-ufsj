@@ -8,12 +8,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { UploadInput } from "@/components/ds/uploadinput";
+import { UploadInput } from "@/components/shared/upload-input";
 import {
   uploadAccept,
   MAX_UPLOAD_SIZE_BYTES,
 } from "@/lib/schemas/upload.schema";
-import { notify } from "@/components/ds/notification";
+import { notify } from "@/components/ds/feedback/notification";
 
 export type InternshipDocumentKind =
   | "PARTIAL_REPORT"

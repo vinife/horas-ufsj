@@ -20,7 +20,9 @@ export function Card({
 }: DSCardProps) {
   const paddingStyles = {
     sm: "p-4",
-    md: "p-6",
+    // No mobile o padding horizontal fica só o interno (px-6 do Header/
+    // Content); somar os dois deixava ~48px por lado em telas estreitas.
+    md: "px-0 py-4 sm:p-6",
     lg: "p-8",
   }
 

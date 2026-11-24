@@ -12,13 +12,13 @@ export function Button({
   ...props
 }: DSButtonProps) {
   const intentStyles = {
-    primary: "bg-primary text-primary-foreground hover:opacity-90",
+    primary: "bg-primary text-primary-foreground hover:bg-primary/90",
     secondary:
-      "bg-secondary text-secondary-foreground hover:text-secondary-foreground/90 hover:bg-primary/20",
+      "bg-secondary text-secondary-foreground hover:bg-secondary/80",
     danger:
-      "bg-destructive text-destructive-foreground hover:bg-destructive/80 hover:text-accent-foreground",
+      "bg-destructive text-destructive-foreground hover:bg-destructive/90",
     tertiary:
-      "border-2 border-primary bg-transparent text-primary hover:bg-destructive hover:text-accent-foreground",
+      "border border-border bg-transparent text-foreground hover:bg-muted",
   };
 
   return (

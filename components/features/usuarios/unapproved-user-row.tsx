@@ -2,7 +2,7 @@
 
 import { Check, X } from "lucide-react";
 import { Button } from "@/components/ds/button";
-import { ManagedAccessStatus, ManagedRole, ManagedUser } from "./users-types";
+import { ManagedAccessStatus, ManagedRole, ManagedUser } from "@/lib/types/users";
 
 type UnapprovedUserRowProps = {
   user: ManagedUser;
@@ -25,7 +25,7 @@ export function UnapprovedUserRow({
         type="button"
         intent="secondary"
         size="icon-sm"
-        className="rounded-full border border-status-approved bg-background text-status-approved shadow-sm hover:bg-status-approved/20 hover:text-status-approved"
+        className="rounded-md border border-status-approved/30 bg-status-approved/10 text-status-approved-text hover:bg-status-approved/20 hover:text-status-approved-text"
         disabled={actionInFlightUserId === user.id}
         aria-label="Aprovar solicitação"
         onClick={(event) => {
@@ -41,7 +41,7 @@ export function UnapprovedUserRow({
         type="button"
         intent="secondary"
         size="icon-sm"
-        className="rounded-full border border-status-denied bg-background text-status-denied shadow-sm hover:bg-status-denied/10"
+        className="rounded-md border border-status-denied/30 bg-status-denied/10 text-status-denied-text hover:bg-status-denied/20 hover:text-status-denied-text"
         disabled={actionInFlightUserId === user.id}
         aria-label="Negar solicitação"
         onClick={(event) => {

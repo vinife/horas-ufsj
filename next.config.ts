@@ -1,16 +1,23 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Gera .next/standalone (servidor mínimo) usado pela imagem Docker.
+  output: "standalone",
   images: {
     remotePatterns: [
       {
         protocol: "https",
         hostname: "drive.google.com",
         port: "",
-        // pathname: "/uc**",
       },
     ],
+  },
+  experimental: {
+    serverActions: {
+      // Server Actions com arquivo (termo de estágio do aluno e termo
+      // assinado pela coordenação): MAX_UPLOAD_SIZE_BYTES (25 MB) + campos.
+      bodySizeLimit: "26mb",
+    },
   },
 };
 

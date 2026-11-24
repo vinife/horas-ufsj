@@ -1,0 +1,59 @@
+% ---
+% Capitulo de trabalhos relacionados
+% ---
+\chapter{Trabalhos Relacionados}
+\label{cap:trabalhos-relacionados}
+
+Este capítulo apresenta soluções que tratam do registro e da validação de atividades acadêmicas: o sistema acadêmico institucional já utilizado pela UFSJ, um sistema desenvolvido em trabalho de conclusão de curso para o gerenciamento de atividades complementares e uma solução comercial de validação de documentos com inteligência artificial. Ao final, um quadro comparativo resume as características de cada solução e as lacunas que permanecem em relação ao processo do curso de Ciência da Computação da UFSJ.
+
+\section{SIGAA}
+\label{sec:rel-sigaa}
+
+O Sistema Integrado de Gestão de Atividades Acadêmicas (SIGAA), desenvolvido pela Universidade Federal do Rio Grande do Norte (UFRN) e adotado por diversas instituições federais, entre elas a UFSJ, informatiza os procedimentos acadêmicos por meio de módulos de graduação, pós-graduação, pesquisa, extensão e monitoria, com portais específicos para discentes, docentes e coordenações \cite{ufrn_sigaa_docs}.
+
+Em algumas instituições, o SIGAA contempla o registro de atividades complementares: na UFRN, por exemplo, o discente submete os comprovantes pela funcionalidade de Registro de Atividades Autônomas, e a coordenação os analisa e valida no próprio sistema \cite{ufrn_sigaa_engcomp}. A disponibilidade desse recurso, porém, depende da configuração adotada por cada instituição e curso. \citeonline{bernardoni2023} relata que, no IFRS, o sistema controlava apenas o total de horas devidas, sem suporte ao envio dos comprovantes. No curso de Ciência da Computação da UFSJ, as instruções normativas determinam que os documentos de cada modalidade sejam enviados por e-mail \cite{ufsj_in01_2024, ufsj_in03_2024, ufsj_in04_2025}, de modo que o SIGAA é utilizado apenas para o registro final das horas, sem apoiar a etapa de análise. Além disso, mesmo onde o envio pelo sistema é possível, a leitura e a conferência de cada documento permanecem integralmente manuais.
+
+\section{PWAC-IFRS}
+\label{sec:rel-pwac}
+
+\citeonline{bernardoni2023} desenvolveu a Plataforma Web para o Gerenciamento de Atividades Acadêmicas Complementares (PWAC-IFRS), voltada ao curso de Tecnologia em Sistemas para Internet do IFRS, campus Porto Alegre, que não dispunha de ferramenta para esse processo. O sistema foi construído em Java, com JSF, PrimeFaces, Hibernate e PostgreSQL, e utiliza autenticação por LDAP integrada à base da instituição.
+
+Na plataforma, o coordenador cadastra os currículos do curso e as categorias de atividades com seus limites de horas. O aluno cria solicitações por categoria, anexando o comprovante em PDF, e o sistema impede que os limites de cada categoria sejam ultrapassados. O coordenador analisa cada solicitação, podendo deferi-la, ajustar as horas ou devolvê-la para correção, com notificação ao aluno por e-mail, e o sistema gera a documentação para formalização junto à secretaria. O código é aberto e está disponível publicamente. Por outro lado, a plataforma trata apenas de atividades complementares, e a análise de cada documento continua sendo feita manualmente pelo coordenador.
+
+\section{Solução comercial: Dynadok}
+\label{sec:rel-dynadok}
+
+No mercado, plataformas de processamento inteligente de documentos (\textit{Intelligent Document Processing}, IDP) oferecem a validação automatizada de documentos com inteligência artificial. A Dynadok, empresa brasileira do setor, combina LLMs, reconhecimento óptico de caracteres, visão computacional e recuperação aumentada por geração (RAG) para extrair e conferir dados de documentos com layouts variados, e cita entre suas aplicações na educação os termos de estágio e as atividades complementares e extensionistas \cite{dynadok2026}. Segundo a empresa, as normas internas da instituição são convertidas em critérios de verificação, e os dados extraídos são cruzados com o sistema acadêmico.
+
+Essa abordagem demonstra a viabilidade do uso de IA para o problema, mas se trata de uma solução proprietária e paga, voltada a grandes volumes de documentos e que exige integração específica com os sistemas de cada instituição. Além disso, os resultados divulgados provêm de material comercial da própria empresa, sem avaliação independente.
+
+\section{Análise comparativa}
+\label{sec:rel-comparativo}
+
+O \autoref{quadro:comparativo} compara as soluções apresentadas, considerando as características mais relevantes para o processo do curso de Ciência da Computação da UFSJ.
+
+\begin{quadro}[htb]
+\caption{Comparação entre os trabalhos relacionados}
+\label{quadro:comparativo}
+\centering
+\small
+\begin{tabular}{|p{6.4cm}|p{2.4cm}|p{2.4cm}|p{2.4cm}|}
+\hline
+\textbf{Característica} & \textbf{SIGAA} & \textbf{PWAC-IFRS} & \textbf{Dynadok} \\ \hline
+Envio de comprovantes pela web & Depende da instituição & Sim & Sim \\ \hline
+Controle de limites de horas por categoria & Depende da instituição & Sim & Configurável \\ \hline
+Abrange complementares, extensão e estágio & Módulos separados & Não & Sim \\ \hline
+Extração de dados dos documentos com IA & Não & Não & Sim \\ \hline
+% [IMPORTACAO-EMAIL-REMOVIDO]
+% Tratamento de solicitações recebidas por e-mail & Não & Não & Não informado \\ \hline
+Regras das normas do CCOMP/UFSJ & Não & Não & Configurável \\ \hline
+Decisão final pelo avaliador & Sim & Sim & Apenas exceções \\ \hline
+Sem custo de licença para a instituição & Sim & Sim & Não \\ \hline
+\end{tabular}
+
+\end{quadro}
+
+Observa-se que as soluções acadêmicas analisadas digitalizam o fluxo de envio e aprovação, mas mantêm a leitura de cada documento totalmente manual, enquanto a solução comercial automatiza essa leitura a um custo e com um nível de integração pouco compatíveis com a demanda de um único curso. Nenhuma delas trata em conjunto as três modalidades segundo as normas específicas do curso ou combina a extração automática de dados com a decisão final do avaliador sem custo de licença.%
+% [IMPORTACAO-EMAIL-REMOVIDO] trecho retirado ao final da frase anterior:
+% ou considera que, no curso, as solicitações chegam por e-mail.
+ Essas lacunas orientam o levantamento de requisitos apresentado nos capítulos seguintes.

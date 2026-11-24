@@ -1,0 +1,57 @@
+---
+title: Casos de Uso — Autenticação e Notificações
+config:
+  theme: default
+---
+%% Generalização UML (seta com triângulo vazado) representada por
+%% seta grossa rotulada «generaliza», apontando do filho para o pai.
+flowchart LR
+    Usuario["👤 Usuário"]
+    Aluno["👤 Aluno"]
+    Administrador["👤 Administrador"]
+    Aluno ==>|"«generaliza»"| Usuario
+    Administrador ==>|"«generaliza»"| Usuario
+
+    CAS["«sistema»<br/>CAS UFSJ"]
+    Google["«sistema»<br/>Google OAuth"]
+
+    subgraph Sistema["Sistema horas-ufsj"]
+        UC1(["Autenticar-se"])
+        UC1a(["Entrar via CAS UFSJ"])
+        UC1b(["Entrar via Google"])
+        UC2(["Encerrar sessão"])
+        UC3(["Acessar painel<br/>conforme perfil"])
+
+        UC4(["Consultar notificações<br/>(contadores de pendências)"])
+        UC4a(["Ver atualizações das<br/>minhas solicitações"])
+        UC4b(["Marcar notificações<br/>como vistas"])
+        UC4c(["Ver pendências das<br/>áreas que administro"])
+    end
+
+    Usuario --> UC1
+    Usuario --> UC2
+    Usuario --> UC4
+
+    UC1a ==>|"«generaliza»"| UC1
+    UC1b ==>|"«generaliza»"| UC1
+    UC1a --> CAS
+    UC1b --> Google
+    UC1 -.->|"«include»"| UC3
+
+    Aluno --> UC4a
+    Aluno --> UC4b
+    Administrador --> UC4c
+    UC4a ==>|"«generaliza»"| UC4
+    UC4c ==>|"«generaliza»"| UC4
+
+    N1["📝 Contadores filtrados pelas permissões:<br/>complementar, extensão, estágio<br/>(estágios e documentos pendentes) e usuários."]
+    N1 -.- UC4c
+
+    classDef actor fill:#fff,stroke:#333,color:#000
+    classDef system fill:#eef,stroke:#557,stroke-dasharray:4 2,color:#000
+    classDef uc fill:#fefece,stroke:#a80036,color:#000
+    classDef note fill:#fbfb77,stroke:#999,color:#000
+    class Usuario,Aluno,Administrador actor
+    class CAS,Google system
+    class UC1,UC1a,UC1b,UC2,UC3,UC4,UC4a,UC4b,UC4c uc
+    class N1 note
