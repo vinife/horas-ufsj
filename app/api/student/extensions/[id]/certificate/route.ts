@@ -15,7 +15,7 @@ export async function POST(
   request: Request,
   context: { params: Promise<{ id: string }> },
 ) {
-  return runRoute(async () => {
+  return runRoute("POST /api/student/extensions/[id]/certificate", async () => {
     const session = await requireStudent();
     const { id } = await context.params;
     const projectId = parseOrThrow(idSchema, id, "Parâmetros de rota inválidos.");

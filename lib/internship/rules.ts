@@ -241,7 +241,7 @@ export function getDocumentIneligibilityReason(
     return "Este documento já foi enviado e está em análise ou aprovado.";
   }
   if (kind === "TERMINATION_TERM") {
-    return "O Termo de Rescisão só é enviado em caso de encerramento antecipado.";
+    return "O termo de rescisão só é enviado em caso de encerramento antecipado.";
   }
   return "Este documento só pode ser enviado após o término ou encerramento do estágio.";
 }

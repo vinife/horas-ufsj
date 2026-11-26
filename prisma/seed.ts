@@ -112,6 +112,7 @@ async function createBaseUsers() {
       canManageExtensao: true,
       canManageEstagio: true,
       canManageUsers: true,
+      canViewAuditLog: true,
     },
     create: {
       name: "Admin Inicial",
@@ -123,6 +124,7 @@ async function createBaseUsers() {
       canManageExtensao: true,
       canManageEstagio: true,
       canManageUsers: true,
+      canViewAuditLog: true,
     },
   });
 
@@ -137,6 +139,7 @@ async function createBaseUsers() {
       canManageExtensao: false,
       canManageEstagio: false,
       canManageUsers: false,
+      canViewAuditLog: false,
     },
     create: {
       name: "Admin UFSJ",
@@ -148,6 +151,7 @@ async function createBaseUsers() {
       canManageExtensao: false,
       canManageEstagio: false,
       canManageUsers: false,
+      canViewAuditLog: false,
     },
   });
 
@@ -162,6 +166,7 @@ async function createBaseUsers() {
       canManageExtensao: false,
       canManageEstagio: false,
       canManageUsers: false,
+      canViewAuditLog: false,
     },
     create: {
       name: "Coordenacao UFSJ",
@@ -173,6 +178,7 @@ async function createBaseUsers() {
       canManageExtensao: false,
       canManageEstagio: false,
       canManageUsers: false,
+      canViewAuditLog: false,
     },
   });
 

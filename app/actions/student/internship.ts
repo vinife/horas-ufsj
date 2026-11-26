@@ -17,7 +17,7 @@ import { parseFormDataOrThrow } from "@/lib/validators/parse";
 export async function getStudentInternshipAction(): Promise<
   ActionResult<{ internship: InternshipPayload | null }>
 > {
-  return runAction(async () => {
+  return runAction("getStudentInternshipAction", async () => {
     const session = await requireStudent();
     return getStudentInternship(session.sub);
   });
@@ -27,7 +27,7 @@ export async function getStudentInternshipAction(): Promise<
 export async function createInternshipAction(
   formData: FormData,
 ): Promise<ActionResult<InternshipPayload>> {
-  return runAction(async () => {
+  return runAction("createInternshipAction", async () => {
     const session = await requireStudent();
     const { file } = parseFormDataOrThrow(
       internshipSubmissionFormDataSchema,
@@ -41,7 +41,7 @@ export async function createInternshipAction(
 export async function resubmitInternshipAction(
   formData: FormData,
 ): Promise<ActionResult<InternshipPayload>> {
-  return runAction(async () => {
+  return runAction("resubmitInternshipAction", async () => {
     const session = await requireStudent();
     const { file } = parseFormDataOrThrow(
       internshipSubmissionFormDataSchema,

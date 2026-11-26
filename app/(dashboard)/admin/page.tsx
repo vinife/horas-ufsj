@@ -14,7 +14,7 @@ export default async function AdminPage() {
     <AuthProvider user={user}>
       <Suspense
         fallback={
-          <div className="flex min-h-screen items-center justify-center">
+          <div className="flex min-h-dvh items-center justify-center">
             <Spinner className="size-6 text-muted-foreground" />
           </div>
         }

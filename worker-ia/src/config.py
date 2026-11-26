@@ -99,10 +99,13 @@ class Config:
                 "postgresql://ufsj_user:ufsj_password@localhost:5432/horas_ufsj_db",
             )
         )
-        self.institution_rules = self._load_institution_rules()
+        # Regras textuais; a tabela do Anexo I é anexada a cada job com os
+        # valores em vigor (Configurações → Horas), em GeminiService.
+        self.institution_text_rules = self._load_institution_rules()
+        self.institution_rules = f"{self.institution_text_rules}\n\n{render_hour_table()}"
 
     def _load_institution_rules(self) -> str:
-        """Instrução de sistema = regras textuais (IN 01/03/04) + tabela do Anexo I."""
+        """Regras textuais (IN 01/03/04) de `regras_instituicao.txt`."""
         default_path = os.path.join(
             os.path.dirname(__file__), "..", "regras_instituicao.txt"
         )
@@ -114,4 +117,4 @@ class Config:
             )
         with open(rules_path, "r", encoding="utf-8") as f:
             text_rules = f.read().strip()
-        return f"{text_rules}\n\n{render_hour_table()}"
+        return text_rules

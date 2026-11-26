@@ -21,26 +21,31 @@ export function HoursMeterSummary({
   const value = limit > 0 ? Math.min((approved / limit) * 100, 100) : 0;
 
   return (
-    <>
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-sm font-medium text-foreground">Horas aprovadas</p>
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h2 className="text-base font-semibold text-foreground">
+            Horas aprovadas
+          </h2>
           {loading ? (
-            <Skeleton className="mt-1 h-3 w-48" />
+            <Skeleton className="h-4 w-48" />
           ) : (
             <p className="text-xs text-muted-foreground">
               {remaining > 0
-                ? `Faltam ${remaining} horas para atingir o limite`
+                ? `${remaining === 1 ? "Falta 1 hora" : `Faltam ${remaining} horas`} para o limite`
                 : "Limite atingido"}
             </p>
           )}
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {loading ? (
-            <Skeleton className="h-4 w-14" />
+            <Skeleton className="h-5 w-16" />
           ) : (
-            <p className="text-sm font-semibold tabular-nums text-foreground">
-              {approved}/{limit}
+            <p className="text-sm tabular-nums text-muted-foreground">
+              <span className="text-base font-semibold text-foreground">
+                {approved}
+              </span>
+              /{limit}h
             </p>
           )}
           {trailing}
@@ -55,6 +60,6 @@ export function HoursMeterSummary({
           aria-label={`${approved} de ${limit} horas aprovadas`}
         />
       )}
-    </>
+    </div>
   );
 }

@@ -7,15 +7,21 @@ Fonte única da tabela do Anexo I da IN 01/2024 CCOMP. Ela é usada em dois luga
   2. Aplicada de forma determinística em Python para calcular a carga horária
      sugerida (o modelo NÃO faz a conta de limites; quem faz é `compute_suggested_hours`).
 
-Os códigos e tetos totais DEVEM bater com:
+Os códigos e os valores PADRÃO DEVEM bater com:
   - enum `ComplementarHourType` em horas-ufsj/prisma/schema.prisma
-  - COMPLEMENTAR_HOUR_TYPE_CAPS em horas-ufsj/lib/constants/complementar-hour-types.ts
+  - COMPLEMENTAR_HOUR_TYPE_CAPS / COMPLEMENTAR_HOUR_TYPE_COUNTING em
+    horas-ufsj/lib/constants/complementar-hour-types.ts
+
+Os valores EM VIGOR podem ser alterados pelo admin (Configurações → Horas):
+`merge_hour_rules` aplica a configuração "hours" da tabela SystemSetting sobre
+estes padrões (lida a cada job em `Database.get_hour_settings`).
 """
 
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
 from typing import Any, Literal
 
 CertificateType = Literal["EXTENSAO", "COMPLEMENTAR"]
@@ -205,15 +211,58 @@ RULES_BY_CODE: dict[str, HourRule] = {rule.code: rule for rule in HOUR_RULES}
 HOUR_TYPE_CODES: list[str] = [rule.code for rule in HOUR_RULES]
 
 
-def render_hour_table() -> str:
+def _optional_hours(value: Any, default: int | None) -> int | None:
+    """Número inteiro positivo, None (sem limite) ou o padrão se inválido."""
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return default
+    number = int(value)
+    return number if number > 0 else default
+
+
+def merge_hour_rules(setting: Any) -> dict[str, HourRule]:
+    """
+    Aplica a configuração "hours" (JSON de SystemSetting, editada pelo admin)
+    sobre a tabela padrão. Campos ausentes ou inválidos mantêm o padrão; o texto
+    (rótulo, documentação) continua vindo de HOUR_RULES.
+    """
+    types_setting = setting.get("types") if isinstance(setting, Mapping) else None
+    if not isinstance(types_setting, Mapping):
+        return dict(RULES_BY_CODE)
+
+    merged: dict[str, HourRule] = {}
+    for rule in HOUR_RULES:
+        override = types_setting.get(rule.code)
+        if not isinstance(override, Mapping):
+            merged[rule.code] = rule
+            continue
+        changes: dict[str, Any] = {}
+        if "totalCap" in override:
+            changes["total_cap"] = _optional_hours(override["totalCap"], rule.total_cap)
+        if "perCertificateCap" in override:
+            changes["per_certificate_cap"] = _optional_hours(
+                override["perCertificateCap"], rule.per_certificate_cap
+            )
+        if "hoursPerUnit" in override:
+            changes["hours_per_unit"] = _optional_hours(
+                override["hoursPerUnit"], rule.hours_per_unit
+            )
+        if isinstance(override.get("unit"), str):
+            changes["unit"] = override["unit"].strip() or None
+        merged[rule.code] = replace(rule, **changes)
+    return merged
+
+
+def render_hour_table(rules: Mapping[str, HourRule] | None = None) -> str:
     """Tabela do Anexo I em texto, para compor a instrução de sistema do Gemini."""
     lines = [
         "TABELA DE ATIVIDADES COMPLEMENTARES (Anexo I da IN 01/2024 CCOMP).",
         "Use exatamente um destes códigos em `complementar_hour_type`:",
     ]
-    for rule in HOUR_RULES:
+    for rule in (rules or RULES_BY_CODE).values():
         if rule.hours_per_unit is not None:
-            hours = f"{rule.hours_per_unit}h por {rule.unit} (informe `units`)"
+            hours = f"{rule.hours_per_unit}h por {rule.unit or 'unidade'} (informe `units`)"
         else:
             hours = "carga horária indicada no documento (informe `hours_on_document`)"
         caps = []
@@ -248,6 +297,7 @@ def compute_suggested_hours(
     hours_on_document: Any,
     units: Any,
     already_approved_hours: int = 0,
+    rules: Mapping[str, HourRule] | None = None,
 ) -> tuple[int | None, list[str]]:
     """
     Calcula as horas aproveitáveis aplicando a tabela de forma determinística.
@@ -265,7 +315,7 @@ def compute_suggested_hours(
             return None, ["Carga horária não identificada no certificado de extensão."]
         return math.floor(doc_hours), notes
 
-    rule = RULES_BY_CODE.get(hour_type or "")
+    rule = (rules or RULES_BY_CODE).get(hour_type or "")
     if rule is None:
         return None, ["Tipo de atividade complementar não identificado."]
 
@@ -273,7 +323,9 @@ def compute_suggested_hours(
         unit_count = _to_positive_number(units)
         if unit_count is None:
             unit_count = 1
-            notes.append(f"Quantidade de {rule.unit} não identificada; considerado 1.")
+            notes.append(
+                f"Quantidade de {rule.unit or 'unidades'} não identificada; considerado 1."
+            )
         hours = rule.hours_per_unit * math.floor(unit_count)
     else:
         if doc_hours is None:
@@ -291,7 +343,7 @@ def compute_suggested_hours(
         remaining = max(rule.total_cap - max(already_approved_hours, 0), 0)
         if hours > remaining:
             notes.append(
-                f"Teto de {rule.total_cap}h do tipo; aluno já tem "
+                f"Limite de {rule.total_cap}h do tipo; aluno já tem "
                 f"{already_approved_hours}h aprovadas, restam {remaining}h."
             )
             hours = remaining

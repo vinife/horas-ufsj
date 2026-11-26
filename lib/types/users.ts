@@ -13,6 +13,7 @@ export type ManagedUser = {
     canManageExtensao: boolean;
     canManageEstagio: boolean;
     canManageUsers: boolean;
+    canViewAuditLog: boolean;
   };
 };
 

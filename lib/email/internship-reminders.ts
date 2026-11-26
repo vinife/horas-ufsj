@@ -1,7 +1,11 @@
 import { db } from "@/lib/db";
-import { enqueueEmail } from "@/lib/email/queue";
+import { enqueueMail } from "@/lib/email/queue";
 import { studentStatusUpdateEmail } from "@/lib/email/templates";
+import { getTemplateContent } from "@/lib/email/template-content";
 import { getDueReminders } from "@/lib/internship/reminders";
+import { createLogger } from "@/lib/logger";
+
+const log = createLogger("InternshipReminders");
 
 /**
  * Lembretes de prazo do estágio (RF23): janela do Termo Aditivo e relatório
@@ -44,14 +48,11 @@ export async function sendInternshipReminders(now: Date = new Date()) {
           itemLabel: "Estágio",
           statusHeadline: reminder.headline,
           message: reminder.message,
-        });
-        await enqueueEmail({ to: internship.user.email, subject, html });
+        }, await getTemplateContent("studentStatus"));
+        await enqueueMail({ to: internship.user.email, subject, html });
       }
     } catch (error) {
-      console.error(
-        `[InternshipReminders] Falha ao processar o estágio ${internship.id}:`,
-        error,
-      );
+      log.error("Falha ao processar o lembrete do estágio", { internshipId: internship.id, error });
     }
   }
 }

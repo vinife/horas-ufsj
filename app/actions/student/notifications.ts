@@ -24,7 +24,7 @@ const SEEN_FIELD: Record<
 export async function getStudentNotificationCountsAction(): Promise<
   ActionResult<StudentNotificationCounts>
 > {
-  return runAction(async () => {
+  return runAction("getStudentNotificationCountsAction", async () => {
     const session = await requireStudent();
     return getStudentNotificationCounts(session.sub);
   });
@@ -33,7 +33,7 @@ export async function getStudentNotificationCountsAction(): Promise<
 export async function markStudentNotificationsSeenAction(
   tab: StudentNotificationTab,
 ): Promise<ActionResult<null>> {
-  return runAction(async () => {
+  return runAction("markStudentNotificationsSeenAction", async () => {
     const session = await requireStudent();
     const validTab = parseOrThrow(studentNotificationTabSchema, tab);
     await db.user.update({

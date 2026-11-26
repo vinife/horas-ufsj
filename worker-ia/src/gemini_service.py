@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -10,7 +11,7 @@ from google import genai
 from google.genai import errors, types
 
 from src.config import Config
-from src.rules import HOUR_TYPE_CODES, CertificateType
+from src.rules import HOUR_TYPE_CODES, CertificateType, HourRule, render_hour_table
 
 logger = logging.getLogger(__name__)
 
@@ -139,6 +140,7 @@ class GeminiService:
         self.vision_model = config.vision_model
         self.fallback_model = config.fallback_model
         self.rules = config.institution_rules
+        self.text_rules = getattr(config, "institution_text_rules", None)
         self.max_output_tokens = config.max_output_tokens
         self.thinking_config = (
             types.ThinkingConfig(thinking_level=config.thinking_level)
@@ -149,11 +151,19 @@ class GeminiService:
     def _models(self) -> list[str]:
         return list(dict.fromkeys(m for m in (self.vision_model, self.fallback_model) if m))
 
-    def _structured_config(self) -> types.GenerateContentConfig:
+    def _system_instruction(self, hour_rules: Mapping[str, HourRule] | None) -> str:
+        """Regras textuais + tabela do Anexo I com os valores em vigor."""
+        if hour_rules is None or self.text_rules is None:
+            return self.rules
+        return f"{self.text_rules}\n\n{render_hour_table(hour_rules)}"
+
+    def _structured_config(
+        self, hour_rules: Mapping[str, HourRule] | None = None
+    ) -> types.GenerateContentConfig:
         # Sem `temperature`: os modelos Gemini 3+ são calibrados para o padrão (1.0)
         # e valores baixos podem causar repetição/loop na geração.
         return types.GenerateContentConfig(
-            system_instruction=self.rules,
+            system_instruction=self._system_instruction(hour_rules),
             response_mime_type="application/json",
             response_schema=RESPONSE_SCHEMA,
             max_output_tokens=self.max_output_tokens,
@@ -177,6 +187,7 @@ class GeminiService:
         file_bytes: bytes,
         mime_type: str,
         context: CertificateContext,
+        hour_rules: Mapping[str, HourRule] | None = None,
     ) -> dict[str, Any]:
         """
         Analisa o documento (imagem/PDF) em uma chamada: transcreve o texto e
@@ -188,7 +199,7 @@ class GeminiService:
             "todos os campos do schema."
         )
         document = types.Part.from_bytes(data=file_bytes, mime_type=mime_type)
-        config = self._structured_config()
+        config = self._structured_config(hour_rules)
 
         for model in self._models():
             logger.info(

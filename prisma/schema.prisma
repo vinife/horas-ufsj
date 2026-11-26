@@ -47,6 +47,12 @@ enum CertificateType {
   COMPLEMENTAR
 }
 
+// Origem do certificado: enviado pela tela ou importado de um e-mail (mail-worker)
+enum CertificateSource {
+  UPLOAD
+  EMAIL
+}
+
 enum ComplementarHourType {
   INICIACAO_CIENTIFICA
   MONITORIA
@@ -115,11 +121,15 @@ model User {
   canManageExtensao     Boolean @default(false)
   canManageEstagio      Boolean @default(false)
   canManageUsers        Boolean @default(false) // Pode gerir aprovações/permissões de usuários
+  canViewAuditLog       Boolean @default(false) // Pode consultar a trilha de auditoria (/admin/auditoria)
 
   // --- NOVIDADES DO ALUNO: última vez que o aluno abriu cada aba ---
   studentSeenComplementarAt DateTime @default(now())
   studentSeenExtensaoAt     DateTime @default(now())
   studentSeenEstagioAt      DateTime @default(now())
+
+  // --- ONBOARDING: abas cujo "Como funciona" já foi visto (ex.: "student.estagio") ---
+  onboardingSeen String[] @default([])
 
   // --- AVISOS DE MARCOS DE HORAS (enviados aos responsáveis, uma única vez) ---
   complementarCompletedNotifiedAt DateTime?
@@ -133,6 +143,9 @@ model User {
   certificados      Certificate[]
   internships       Internship[]
   extensionProjects ExtensionProject[]
+
+  // Configurações do sistema alteradas por este admin
+  settingsUpdated SystemSetting[]
 }
 
 model Certificate {
@@ -145,19 +158,20 @@ model Certificate {
   status               Status                @default(PENDING)
   feedback             String?
   complementarHourType ComplementarHourType?
+  source               CertificateSource     @default(UPLOAD)
 
   // --- DADOS DO ARQUIVO ---
   fileUrl String
   fileId  String
 
   // --- INTERVENÇÃO DA IA (Totalmente Isolada) ---
-  aiStatus         AiStatus @default(QUEUED)
-  aiDecision       Status   @default(PENDING)
-  aiSuggestedTitle String?
-  aiSuggestedHours Int?
+  aiStatus            AiStatus              @default(QUEUED)
+  aiDecision          Status                @default(PENDING)
+  aiSuggestedTitle    String?
+  aiSuggestedHours    Int?
   // Tipo de hora complementar sugerido pela IA (null em extensão ou se não identificado)
   aiSuggestedHourType ComplementarHourType?
-  aiFeedback       String?
+  aiFeedback          String?
 
   // Campo Técnico Bruto
   aiRaw Json? // Salva o dicionário completo retornado pelo Python
@@ -280,9 +294,115 @@ model ExtensionProject {
 }
 
 model SystemConfig {
-  id                String   @id @default("current_config")
-  tunedTextModel    String? // Ex: "tunedModels/gemini-ufsj-texto-v1"
-  updatedAt         DateTime @updatedAt
-  extensaoLimit     Int      @default(330) // Total de horas de extensão exigido do aluno
-  complementarLimit Int      @default(270) // Total de horas complementares exigido (IN 01/2024 CCOMP)
+  id             String   @id @default("current_config")
+  tunedTextModel String? // Ex: "tunedModels/gemini-ufsj-texto-v1"
+  updatedAt      DateTime @updatedAt
+}
+
+// ---------------------------------------------------------------------------
+// CONFIGURAÇÕES DO SISTEMA (editadas pelo admin em /admin/configuracoes)
+// Cada `key` tem schema zod, padrões e campos secretos em lib/settings/.
+// Campos secretos ficam criptografados (AES-256-GCM, SETTINGS_ENCRYPTION_KEY).
+// A chave "hours" também é lida pelo worker-ia (raw SQL).
+// ---------------------------------------------------------------------------
+
+model SystemSetting {
+  key         String   @id // ex.: "mail.smtp", "mail.inboxes", "mail.templates", "hours"
+  value       Json
+  version     Int      @default(1)
+  updatedById String?
+  updatedBy   User?    @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedAt   DateTime @updatedAt
+}
+
+// ---------------------------------------------------------------------------
+// TRILHA DE AUDITORIA (append-only). Veja README → "Auditoria".
+// - Gravada por lib/audit (Next), pelo worker-ia (raw SQL) e pelos workers.
+// - Triggers no banco: UPDATE/DELETE/TRUNCATE bloqueados (só audit_purge()
+//   apaga, por retenção) e cadeia de hash calculada no INSERT (seq, prevHash,
+//   hash e occurredAt são preenchidos pelo banco; o que o cliente mandar é
+//   ignorado). Sem FK para User de propósito: o registro sobrevive ao usuário.
+// ---------------------------------------------------------------------------
+
+enum AuditActorType {
+  user
+  system
+  worker
+}
+
+enum AuditOutcome {
+  success
+  denied
+  error
+}
+
+model AuditLog {
+  id         String         @id @default(cuid())
+  seq        BigInt         @unique @default(0) // ordem da cadeia (trigger)
+  occurredAt DateTime       @default(now()) @db.Timestamptz(3)
+  actorType  AuditActorType
+  actorId    String?
+  actorLabel String // cópia do nome/e-mail no momento, ou "worker-ia", "mail-worker", "backup"
+  action     String // dominio.entidade.verbo, ex.: "certificate.review"
+  entityType String?
+  entityId   String?
+  changes    Json? // { campo: { before, after } } só dos campos alterados; segredos = "[REDACTED]"
+  metadata   Json?
+  ip         String?
+  userAgent  String?
+  requestId  String?
+  outcome    AuditOutcome   @default(success)
+  prevHash   String         @default("")
+  hash       String         @default("")
+
+  @@index([occurredAt])
+  @@index([entityType, entityId, occurredAt])
+  @@index([actorId, occurredAt])
+  @@index([action, occurredAt])
+}
+
+// ---------------------------------------------------------------------------
+// E-MAILS RECEBIDOS (mail-worker): registro de idempotência da leitura IMAP
+// ---------------------------------------------------------------------------
+
+// Modalidade da caixa de entrada lida pelo mail-worker
+enum MailModality {
+  COMPLEMENTAR
+  EXTENSAO
+  ESTAGIO
+}
+
+enum InboundEmailStatus {
+  PROCESSING // em processamento (ou interrompido no meio)
+  ENQUEUED // certificados criados e enviados para a fila da IA
+  REJECTED // recusado: remetente desconhecido, sem anexo válido, limite atingido
+  FAILED // erro temporário; tentado de novo nas próximas leituras
+}
+
+model InboundEmail {
+  id          String       @id @default(cuid())
+  // Identificador da caixa em IMAP_MAILBOXES
+  mailboxId   String
+  modality    MailModality
+  messageId   String
+  uid         Int
+  uidValidity BigInt
+
+  fromAddress String
+  subject     String?
+  textBody    String? // corpo em texto, truncado
+
+  status         InboundEmailStatus @default(PROCESSING)
+  reason         String? // motivo da recusa ou do erro
+  attempts       Int                @default(0)
+  certificateIds String[]           @default([])
+  userId         String?
+
+  receivedAt  DateTime?
+  processedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([mailboxId, messageId])
+  @@index([status])
 }

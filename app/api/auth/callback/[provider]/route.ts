@@ -8,10 +8,35 @@ import {
   EMPTY_ADMIN_PERMISSIONS,
   toAdminPermissions,
 } from "@/lib/auth/permissions";
+import { audit, auditStandalone } from "@/lib/audit/audit";
+import { contextFromHeaders, runWithRequestContext, type AuditActor } from "@/lib/audit/context";
 import { db } from "@/lib/db";
 import { authProviderSchema } from "@/lib/schemas/auth.schema";
 import { createSession } from "@/lib/session";
 import { NextResponse } from "next/server";
+import { createLogger } from "@/lib/logger";
+
+const log = createLogger("Auth");
+
+/** Conta criada no primeiro login: cadastro e auditoria na mesma transação. */
+async function createUserWithAudit(args: Parameters<typeof db.user.create>[0]) {
+  return db.$transaction(async (tx) => {
+    const created = await tx.user.create(args);
+    await audit(tx, {
+      action: "user.create",
+      entityType: "User",
+      entityId: created.id,
+      actor: { type: "user", id: created.id, label: created.name ?? created.email },
+      metadata: {
+        origin: "first-login",
+        role: created.role,
+        accessStatus: created.accessStatus,
+        firstAdmin: created.role === "ADMIN" && created.accessStatus === "APPROVED",
+      },
+    });
+    return created;
+  });
+}
 
 function clearGoogleCookies(res: NextResponse) {
   for (const name of [
@@ -28,7 +53,33 @@ function clearGoogleCookies(res: NextResponse) {
   }
 }
 
+type LoginFailureReason =
+  | "provider-error"
+  | "missing-email"
+  | "unauthorized-domain"
+  | "pending-approval"
+  | "access-rejected";
+
+/** Falha de login na auditoria (sem tokens; e-mail externo só pelo domínio). */
+function auditLoginFailure(provider: string, reason: LoginFailureReason, actor?: AuditActor) {
+  return auditStandalone({
+    action: "auth.login.failure",
+    outcome: "denied",
+    actor: actor ?? { type: "user", id: null, label: "desconhecido" },
+    metadata: { provider, reason },
+  });
+}
+
 export async function GET(
+  req: Request,
+  context: { params: Promise<{ provider: string }> },
+) {
+  return runWithRequestContext(contextFromHeaders(req.headers, "GET /api/auth/callback/[provider]"), () =>
+    handleCallback(req, context),
+  );
+}
+
+async function handleCallback(
   req: Request,
   { params }: { params: Promise<{ provider: string }> },
 ) {
@@ -42,22 +93,31 @@ export async function GET(
   }
 
   const strategy = getAuthStrategy(provider);
-  const profile = await strategy.validateCallback(req);
+  let profile: Awaited<ReturnType<typeof strategy.validateCallback>>;
+  try {
+    profile = await strategy.validateCallback(req);
+  } catch (error) {
+    await auditLoginFailure(provider, "provider-error");
+    throw error;
+  }
 
   if (!profile.email) {
     if (provider === "institucional") {
-      console.error("[CAS DEBUG] Perfil retornado sem email", {
-        provider,
-        profile,
-        callbackUrl: req.url,
-      });
+      // Sem dados pessoais no log: só quais atributos o CAS devolveu.
+      log.error("Perfil do CAS sem e-mail", { provider, attributes: Object.keys(profile) });
     }
-    throw new Error("Email obrigatório para login");
+    await auditLoginFailure(provider, "missing-email");
+    throw new Error("E-mail obrigatório para entrar");
   }
 
   const email = normalizeEmail(profile.email);
 
   if (!isInstitutionalEmail(email)) {
+    await auditLoginFailure(provider, "unauthorized-domain", {
+      type: "user",
+      id: null,
+      label: `domínio externo (@${email.split("@")[1] ?? "?"})`,
+    });
     const url = new URL("/login", req.url);
     url.searchParams.set("error", "unauthorized-domain");
     const res = NextResponse.redirect(url);
@@ -77,7 +137,7 @@ export async function GET(
 
   if (!user) {
     if (shouldBootstrapFirstAdmin) {
-      user = await db.user.create({
+      user = await createUserWithAudit({
         data: {
           email,
           name: profile.name ?? undefined,
@@ -88,10 +148,11 @@ export async function GET(
           canManageExtensao: true,
           canManageEstagio: true,
           canManageUsers: true,
+          canViewAuditLog: true,
         },
       });
     } else if (userType === "ADMIN") {
-      user = await db.user.create({
+      user = await createUserWithAudit({
         data: {
           email,
           name: profile.name ?? undefined,
@@ -101,10 +162,11 @@ export async function GET(
           canManageExtensao: false,
           canManageEstagio: false,
           canManageUsers: false,
+          canViewAuditLog: false,
         },
       });
     } else if (userType === "STUDENT") {
-      user = await db.user.create({
+      user = await createUserWithAudit({
         data: {
           email,
           name: profile.name ?? undefined,
@@ -127,6 +189,11 @@ export async function GET(
       // });
 
       if (user.accessStatus !== "APPROVED") {
+        await auditLoginFailure(provider, user.accessStatus === "REJECTED" ? "access-rejected" : "pending-approval", {
+          type: "user",
+          id: user.id,
+          label: user.name ?? user.email,
+        });
         const url = new URL("/login", req.url);
         url.searchParams.set(
           "error",
@@ -140,6 +207,11 @@ export async function GET(
       }
     }
   } else if (user.accessStatus !== "APPROVED") {
+    await auditLoginFailure(provider, user.accessStatus === "REJECTED" ? "access-rejected" : "pending-approval", {
+      type: "user",
+      id: user.id,
+      label: user.name ?? user.email,
+    });
     await db.user.update({
       where: { id: user.id },
       data: {
@@ -178,6 +250,7 @@ export async function GET(
             canManageExtensao: true,
             canManageEstagio: true,
             canManageUsers: true,
+            canViewAuditLog: true,
           },
         })
       : null;
@@ -193,6 +266,14 @@ export async function GET(
     provider: profile.provider,
     role,
     permissions,
+  });
+
+  await auditStandalone({
+    action: "auth.login.success",
+    entityType: "User",
+    entityId: user.id,
+    actor: { type: "user", id: user.id, label: profile.name ?? user.name ?? email },
+    metadata: { provider: profile.provider, role },
   });
 
   const redirectPath = role === "admin" ? "/admin" : "/student";

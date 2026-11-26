@@ -1,9 +1,13 @@
 import { db } from "@/lib/db";
-import { enqueueEmail } from "@/lib/email/queue";
+import { enqueueMail } from "@/lib/email/queue";
 import {
   adminDigestEmail,
   type AdminDigestSection,
 } from "@/lib/email/templates";
+import { getTemplateContent } from "@/lib/email/template-content";
+import { createLogger } from "@/lib/logger";
+
+const log = createLogger("AdminDigest");
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -135,8 +139,8 @@ export async function sendAdminDigests(now: Date = new Date()) {
         const { subject, html } = adminDigestEmail({
           adminName: admin.name ?? "responsável",
           sections,
-        });
-        await enqueueEmail({ to: admin.email, subject, html });
+        }, await getTemplateContent("adminDigest"));
+        await enqueueMail({ to: admin.email, subject, html });
       }
 
       await db.user.update({
@@ -144,10 +148,7 @@ export async function sendAdminDigests(now: Date = new Date()) {
         data: { adminDigestSentAt: now },
       });
     } catch (error) {
-      console.error(
-        `[AdminDigest] Falha ao montar o resumo do admin ${admin.id}:`,
-        error,
-      );
+      log.error("Falha ao montar o resumo do admin", { adminId: admin.id, error });
     }
   }
 }

@@ -19,7 +19,7 @@ import type { z } from "zod";
 export async function getUsersAction(
   input: z.input<typeof userListQuerySchema>,
 ): Promise<ActionResult<ManagedUsersResponse>> {
-  return runAction(async () => {
+  return runAction("getUsersAction", async () => {
     await requireAdmin("canManageUsers");
     const query = parseOrThrow(userListQuerySchema, input, "Parâmetros inválidos.");
     return listManagedUsers(query);
@@ -29,7 +29,7 @@ export async function getUsersAction(
 export async function updateUserAccessAction(
   input: z.input<typeof updateUserStatusSchema>,
 ): Promise<ActionResult<ManagedUser>> {
-  return runAction(async () => {
+  return runAction("updateUserAccessAction", async () => {
     await requireAdmin("canManageUsers");
     return updateUserAccess(parseOrThrow(updateUserStatusSchema, input));
   });

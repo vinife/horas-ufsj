@@ -9,7 +9,7 @@ export async function GET(
   _request: Request,
   context: { params: Promise<{ id: string }> },
 ) {
-  return runRoute(async () => {
+  return runRoute("GET /api/files/internship-submission/[id]", async () => {
     await requireSession();
     const { id } = await context.params;
 

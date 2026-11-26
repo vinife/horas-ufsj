@@ -1,6 +1,7 @@
 import "server-only";
 
 import { db } from "@/lib/db";
+import { getSetting } from "@/lib/settings/server";
 import type { Certificate, ExtensionProject, User } from "@prisma/client";
 
 export type ExtensionCertificatePayload = {
@@ -97,14 +98,9 @@ export async function listStudentExtensions(userId: string) {
   return { projects: projects.map(toProjectPayload), limit };
 }
 
+/** Total de horas de extensão exigido (Configurações → Horas). */
 export async function getExtensionHoursLimit() {
-  const config = await db.systemConfig.findUnique({
-    where: { id: "current_config" },
-    select: { extensaoLimit: true },
-  });
-
-  // O schema.prisma define o padrão como 330
-  return config?.extensaoLimit ?? 330;
+  return (await getSetting("hours")).extensaoLimit;
 }
 
 export async function getExtensionUsedHours(userId: string) {

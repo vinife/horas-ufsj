@@ -18,7 +18,7 @@ export const reviewInternshipDocumentSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["commentary"],
-        message: "Comentário é obrigatório ao negar o documento.",
+        message: "Informe o motivo da recusa.",
       });
     }
   });

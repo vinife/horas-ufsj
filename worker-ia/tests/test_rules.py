@@ -3,7 +3,14 @@ from pathlib import Path
 
 import pytest
 
-from src.rules import HOUR_RULES, HOUR_TYPE_CODES, compute_suggested_hours, decide
+from src.rules import (
+    HOUR_RULES,
+    HOUR_TYPE_CODES,
+    RULES_BY_CODE,
+    compute_suggested_hours,
+    decide,
+    merge_hour_rules,
+)
 
 # worker-ia/tests/ -> raiz do monorepo horas-ufsj
 NEXT_APP = Path(__file__).resolve().parents[2]
@@ -78,12 +85,58 @@ def test_codes_and_caps_match_next_app():
     caps_ts = (NEXT_APP / "lib/constants/complementar-hour-types.ts").read_text(
         encoding="utf-8"
     )
-    caps_body = caps_ts.split("COMPLEMENTAR_HOUR_TYPE_CAPS")[1]
+    caps_body = caps_ts.split("COMPLEMENTAR_HOUR_TYPE_CAPS")[1].split("COMPLEMENTAR_HOUR_TYPE_COUNTING")[0]
     next_caps = {
         code: None if value == "null" else int(value)
         for code, value in re.findall(r"(\w+): (null|\d+),", caps_body)
     }
     assert next_caps == {r.code: r.total_cap for r in HOUR_RULES}
+
+    counting_body = caps_ts.split("COMPLEMENTAR_HOUR_TYPE_COUNTING")[1]
+    next_counting = {
+        code: (
+            None if per_unit == "null" else int(per_unit),
+            None if unit == "null" else unit.strip('"'),
+            None if per_cert == "null" else int(per_cert),
+        )
+        for code, per_unit, unit, per_cert in re.findall(
+            r"(\w+): \{ hoursPerUnit: (null|\d+), unit: (null|\"[^\"]*\"), perCertificateCap: (null|\d+) \},",
+            counting_body,
+        )
+    }
+    assert next_counting == {
+        r.code: (r.hours_per_unit, r.unit, r.per_certificate_cap) for r in HOUR_RULES
+    }
+
+
+def test_merge_hour_rules_applies_admin_values_and_keeps_defaults():
+    merged = merge_hour_rules(
+        {
+            "types": {
+                "MONITORIA": {"totalCap": 270, "hoursPerUnit": 60, "unit": "disciplina"},
+                "CURSO_IDIOMAS": {"totalCap": None},
+                "DOACAO_SANGUE": {"totalCap": "abc", "perCertificateCap": -1},
+            }
+        }
+    )
+    assert merged["MONITORIA"].total_cap == 270
+    assert merged["MONITORIA"].hours_per_unit == 60
+    assert merged["MONITORIA"].unit == "disciplina"
+    assert merged["MONITORIA"].label == RULES_BY_CODE["MONITORIA"].label
+    assert merged["CURSO_IDIOMAS"].total_cap is None
+    # Valores inválidos mantêm o padrão.
+    assert merged["DOACAO_SANGUE"].total_cap == 30
+    assert merged["DOACAO_SANGUE"].per_certificate_cap is None
+    assert merged["PET_GET"] == RULES_BY_CODE["PET_GET"]
+    assert merge_hour_rules(None) == RULES_BY_CODE
+
+
+def test_compute_uses_merged_rules():
+    rules = merge_hour_rules({"types": {"PARTICIPACAO_EVENTOS": {"perCertificateCap": None}}})
+    hours, _ = compute_suggested_hours(
+        "COMPLEMENTAR", "PARTICIPACAO_EVENTOS", 25, None, rules=rules
+    )
+    assert hours == 25
 
 
 def test_libpq_url_strips_prisma_params():

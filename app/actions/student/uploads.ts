@@ -18,7 +18,7 @@ const listQuerySchema = z.object({ q: safeSearchQuerySchema });
 export async function getStudentUploadsAction(
   input: { q?: string } = {},
 ): Promise<ActionResult<StudentUploadsResponse>> {
-  return runAction(async () => {
+  return runAction("getStudentUploadsAction", async () => {
     const session = await requireStudent();
     const query = parseOrThrow(listQuerySchema, input, "Parâmetros inválidos.");
     return listStudentUploads(session.sub, query);
@@ -28,7 +28,7 @@ export async function getStudentUploadsAction(
 export async function deleteStudentUploadAction(
   id: string,
 ): Promise<ActionResult<null>> {
-  return runAction(async () => {
+  return runAction("deleteStudentUploadAction", async () => {
     const session = await requireStudent();
     const input = parseOrThrow(deleteUploadQuerySchema, { id });
     await deleteStudentUpload(session.sub, input.id);

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="107.5 150 275 275">
+  <!-- Pictograma das montanhas do logo UFSJ (public/ufsj.svg), recortado nos
+       picos e com traço engrossado para ler em 16-32px. Vermelho institucional
+       fixo: a aba segue o tema do navegador/SO, não o tema do app. -->
+  <path fill="none" stroke="#B8322F" stroke-width="16" stroke-linejoin="miter" d="M-13.7 445L147 168L307.7 445M51.8 445L212.5 168L373.2 445M116.8 445L277.5 168L438.2 445M182.3 445L343 168L503.7 445"/>
+</svg>

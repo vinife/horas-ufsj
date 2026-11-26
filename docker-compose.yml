@@ -1,5 +1,9 @@
 # Produção: tudo em containers.
 #   docker compose up -d --build
+# Só o `caddy` publica portas (80/443). Os demais serviços ficam na rede
+# interna do compose; o app é acessado por https://$APP_DOMAIN.
+# Mailpit (SMTP falso para testes, só no profile "dev"):
+#   docker compose --profile dev up -d mailpit   → UI em http://localhost:8025
 # Dev local (só Postgres/Redis, com portas em 127.0.0.1): ver docker-compose.dev.yml
 #
 # Segredos e configuração vêm do .env desta pasta (modelo: .env.example).
@@ -10,9 +14,22 @@ x-logging: &logging
   driver: json-file
   options:
     max-size: "10m"
-    max-file: "3"
+    max-file: "5"
 
+# Processos sem HTTP tocam /tmp/alive a cada 10 s (lib/monitoring/heartbeat.ts
+# e worker-ia/src/heartbeat.py); parado há mais de 1 min = unhealthy.
+x-alive-healthcheck: &alive-healthcheck
+  test: ["CMD-SHELL", "find /tmp/alive -mmin -1 | grep -q ."]
+  interval: 30s
+  timeout: 5s
+  retries: 3
+  start_period: 30s
+
+# Dono do banco: só o `migrate` (migrations + scripts/db-provision.ts) e a
+# restauração de backup usam.
 x-postgres-url: &postgres-url postgresql://${POSTGRES_USER:-ufsj_user}:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}@postgres:5432/${POSTGRES_DB:-horas_ufsj_db}
+# Papel da aplicação (sem DDL; em AuditLog só SELECT/INSERT): web e workers.
+x-app-postgres-url: &app-postgres-url postgresql://${APP_DB_USER:-horas_app}:${APP_DB_PASSWORD:?defina APP_DB_PASSWORD no .env}@postgres:5432/${POSTGRES_DB:-horas_ufsj_db}
 
 services:
   # Banco de Dados PostgreSQL (rede interna; sem portas publicadas)
@@ -33,7 +50,8 @@ services:
       retries: 10
     logging: *logging
 
-  # Redis das filas BullMQ (certificados, emails). Sem portas publicadas.
+  # Redis das filas BullMQ (certificados, send-mail, scheduled-emails,
+  # mail-inbox). Sem portas publicadas.
   redis:
     image: redis:7-alpine
     container_name: ufsj_redis
@@ -49,16 +67,19 @@ services:
       retries: 10
     logging: *logging
 
-  # Aplica as migrations do Prisma e termina. web e worker só sobem depois.
+  # Aplica as migrations do Prisma, (re)cria o papel horas_app e as
+  # permissões, e termina. web e workers só sobem depois.
   migrate:
     build:
       context: .
       target: builder
     image: horas-ufsj-migrate
     restart: "no"
-    command: ["npx", "prisma", "migrate", "deploy"]
+    command: ["sh", "-c", "bunx --bun prisma migrate deploy && bun scripts/db-provision.ts"]
     environment:
       DATABASE_URL: *postgres-url
+      APP_DB_USER: ${APP_DB_USER:-horas_app}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?defina APP_DB_PASSWORD no .env}
     depends_on:
       postgres:
         condition: service_healthy
@@ -72,20 +93,58 @@ services:
     image: horas-ufsj-web
     container_name: ufsj_web
     restart: unless-stopped
-    ports:
-      - "3000:3000"
+    # Sem `ports`: só o caddy acessa (rede interna).
+    expose:
+      - "3000"
     env_file: .env
     environment:
       NODE_ENV: production
-      DATABASE_URL: *postgres-url
+      SERVICE_NAME: web
+      DATABASE_URL: *app-postgres-url
       REDIS_URL: redis://redis:6379
       REDIS_HOST: redis
       REDIS_PORT: "6379"
+      # Login de demonstração (só para avaliação; nunca em produção).
+      DEMO_LOGIN: ${DEMO_LOGIN:-false}
     depends_on:
       redis:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "bun", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    logging: *logging
+
+  # Proxy reverso com HTTPS automático (Let's Encrypt). Único serviço com
+  # portas publicadas. Configuração em deploy/Caddyfile.
+  caddy:
+    image: caddy:2-alpine
+    container_name: ufsj_caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp" # HTTP/3
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?defina APP_DOMAIN no .env}
+      ACME_EMAIL: ${ACME_EMAIL:?defina ACME_EMAIL no .env}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data # certificados — não apague
+      - caddy_config:/config
+    healthcheck:
+      # API admin do Caddy: só em localhost dentro do container.
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:2019/config/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    depends_on:
+      web:
+        condition: service_healthy
     logging: *logging
 
   # Worker de IA (Python): consome a fila "certificados" e grava ai* no banco.
@@ -97,7 +156,7 @@ services:
     restart: unless-stopped
     environment:
       # Sem "?schema=public": o libpq (psycopg2) rejeita esse parâmetro.
-      DATABASE_URL: *postgres-url
+      DATABASE_URL: *app-postgres-url
       REDIS_URL: redis://redis:6379
       QUEUE_NAME: certificados
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
@@ -110,6 +169,7 @@ services:
       AI_MIN_CONFIDENCE: ${AI_MIN_CONFIDENCE:-0.6}
     # Dá tempo para terminar a chamada ao Gemini em andamento ao parar/atualizar.
     stop_grace_period: 90s
+    healthcheck: *alive-healthcheck
     depends_on:
       redis:
         condition: service_healthy
@@ -117,6 +177,111 @@ services:
         condition: service_completed_successfully
     logging: *logging
 
+  # mail-worker: todo o tráfego de e-mail (envio SMTP, e-mails agendados e
+  # leitura IMAP das caixas). Mesmo Dockerfile do web, outro target.
+  # Configuração em Configurações → E-mail (o .env só dá os valores iniciais).
+  mail-worker:
+    build:
+      context: .
+      target: mail-worker
+    image: horas-ufsj-mail-worker
+    container_name: ufsj_mail_worker
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      SERVICE_NAME: mail-worker
+      DATABASE_URL: *app-postgres-url
+      REDIS_URL: redis://redis:6379
+    # Dá tempo para terminar o envio/leitura em andamento ao parar/atualizar.
+    stop_grace_period: 30s
+    healthcheck: *alive-healthcheck
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    logging: *logging
+
+  # backup: dump diário do Postgres (BACKUP_CRON), cópia criptografada no
+  # Shared Drive e retenção; também a purga da auditoria por retenção.
+  # A pasta do host (BACKUP_DIR, padrão ./backups) precisa pertencer ao uid
+  # 1001:  mkdir -p backups && sudo chown 1001:1001 backups && chmod 700 backups
+  backup:
+    build:
+      context: .
+      target: backup
+    image: horas-ufsj-backup
+    container_name: ufsj_backup
+    restart: unless-stopped
+    environment: &backup-env
+      NODE_ENV: production
+      SERVICE_NAME: backup
+      DATABASE_URL: *app-postgres-url
+      REDIS_URL: redis://redis:6379
+      BACKUP_DIR: /backups
+      BACKUP_CRON: ${BACKUP_CRON:-0 3 * * *}
+      BACKUP_TZ: ${BACKUP_TZ:-America/Sao_Paulo}
+      BACKUP_KEEP_DAILY: ${BACKUP_KEEP_DAILY:-7}
+      BACKUP_KEEP_WEEKLY: ${BACKUP_KEEP_WEEKLY:-4}
+      BACKUP_KEEP_MONTHLY: ${BACKUP_KEEP_MONTHLY:-6}
+      BACKUP_ENCRYPTION_KEY: ${BACKUP_ENCRYPTION_KEY:-}
+      BACKUP_DRIVE_FOLDER_ID: ${BACKUP_DRIVE_FOLDER_ID:-}
+      # Purga diária da auditoria por retenção (Configurações → Auditoria)
+      AUDIT_PURGE_CRON: ${AUDIT_PURGE_CRON:-30 4 * * *}
+      GOOGLE_SERVICE_ACCOUNT_BASE64: ${GOOGLE_SERVICE_ACCOUNT_BASE64:-}
+    volumes:
+      - ${BACKUP_DIR:-./backups}:/backups
+    # Espera o dump em andamento terminar ao parar/atualizar.
+    stop_grace_period: 120s
+    healthcheck: *alive-healthcheck
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    logging: *logging
+
+  # restore: só sob demanda (profile "tools"), com o DONO do banco.
+  #   docker compose run --rm restore <arquivo> [--target-db <banco>] [--yes]
+  # Veja README → "Backup e restauração".
+  restore:
+    image: horas-ufsj-backup
+    profiles: ["tools"]
+    restart: "no"
+    entrypoint: ["bun", "--conditions=react-server", "dist/workers/restore-backup.js"]
+    environment:
+      <<: *backup-env
+      SERVICE_NAME: restore
+      DATABASE_URL: *postgres-url
+      APP_DB_USER: ${APP_DB_USER:-horas_app}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?defina APP_DB_PASSWORD no .env}
+    volumes:
+      - ${BACKUP_DIR:-./backups}:/backups
+    depends_on:
+      postgres:
+        condition: service_healthy
+    logging: *logging
+
+  # Mailpit: servidor SMTP de testes que guarda os e-mails sem entregar.
+  # Só sobe com --profile dev. No .env: SMTP_HOST=mailpit (worker em
+  # container) ou localhost (worker na máquina), SMTP_PORT=1025, SMTP_AUTH=none.
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: ufsj_mailpit
+    profiles: ["dev"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:1025:1025" # SMTP
+      - "127.0.0.1:8025:8025" # interface web
+    logging: *logging
+
 volumes:
   postgres_data:
   redis_data:
+  caddy_data:
+  caddy_config:

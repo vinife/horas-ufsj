@@ -25,6 +25,13 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { UploadInput } from "@/components/shared/upload-input";
+import { PageHeader } from "@/components/layout/page";
+import { OnboardingButton } from "@/components/shared/onboarding/onboarding-button";
+import { OnboardingDialog } from "@/components/shared/onboarding/onboarding-dialog";
+import { useOnboarding } from "@/components/shared/onboarding/use-onboarding";
+import { studentComplementarOnboarding } from "@/components/features/complementar/complementar-onboarding";
+import { useHourLimits } from "@/components/shared/hour-limits/use-hour-limits";
+import type { HourLimits } from "@/lib/types/hour-limits";
 import { HoursMeterSummary } from "@/components/ds/data/hours-meter";
 import { TableLoadingSkeleton } from "@/components/ds/data/table-loading-skeleton";
 import {
@@ -37,8 +44,8 @@ import {
 } from "@/app/actions/student/uploads";
 import { unwrap } from "@/lib/action-result";
 import { cn } from "@/lib/utils";
+import { EmailSourceBadge } from "./email-source-badge";
 import {
-  COMPLEMENTAR_HOUR_TYPE_CAPS,
   COMPLEMENTAR_HOUR_TYPE_LABELS,
 } from "@/lib/constants/complementar-hour-types";
 
@@ -57,6 +64,7 @@ export type UploadedFile = {
   fileUrl: string;
   createdAt: string;
   hourType?: ComplementarHourType | null;
+  source?: "UPLOAD" | "EMAIL";
 };
 
 type HourTypeSummary = {
@@ -68,7 +76,10 @@ type HourTypeSummary = {
 };
 
 /** Agrupa as horas aprovadas por tipo do Anexo I, aplicando o teto de cada tipo. */
-function summarizeHoursByType(files: UploadedFile[]): HourTypeSummary[] {
+function summarizeHoursByType(
+  files: UploadedFile[],
+  typeCaps: HourLimits["typeCaps"],
+): HourTypeSummary[] {
   const totals = new Map<ComplementarHourType | "SEM_TIPO", number>();
   for (const file of files) {
     if (file.status !== "APPROVED" || file.hours <= 0) continue;
@@ -80,7 +91,7 @@ function summarizeHoursByType(files: UploadedFile[]): HourTypeSummary[] {
     if (key === "SEM_TIPO") {
       return { key, label: "Sem tipo definido", hours, cap: null };
     }
-    const cap = COMPLEMENTAR_HOUR_TYPE_CAPS[key];
+    const cap = typeCaps[key];
     return {
       key,
       label: COMPLEMENTAR_HOUR_TYPE_LABELS[key],
@@ -126,7 +137,7 @@ function formatStatus(status: FileStatus) {
     case "APPROVED":
       return { label: "Aprovado", variant: "approved" as const };
     case "REJECTED":
-      return { label: "Rejeitado", variant: "denied" as const };
+      return { label: "Recusado", variant: "denied" as const };
     default:
       return { label: "Pendente", variant: "pending" as const };
   }
@@ -134,7 +145,7 @@ function formatStatus(status: FileStatus) {
 
 export function UploadCard({
   title = "Horas",
-  subtitle = "Envie seus arquivos em .pdf, .jpeg ou .png para que possam ser avaliados pela coordenação.",
+  subtitle = "Envie seus certificados em PDF, JPG ou PNG para avaliação da coordenação.",
   limit,
   className,
   files: providedFiles,
@@ -172,7 +183,11 @@ export function UploadCard({
   const showLoadingSkeleton = !providedFiles && isLoading && !fetchedData;
   const limitValue = resolvedData.limit;
 
-  const hoursByType = React.useMemo(() => summarizeHoursByType(files), [files]);
+  const { typeCaps } = useHourLimits();
+  const hoursByType = React.useMemo(
+    () => summarizeHoursByType(files, typeCaps),
+    [files, typeCaps],
+  );
   // Soma já com os tetos por tipo (ex.: estágio até 180h), como nos marcos de horas.
   const approvedHours = React.useMemo(
     () => hoursByType.reduce((total, item) => total + item.hours, 0),
@@ -187,8 +202,8 @@ export function UploadCard({
 
     if (hasShownLoadErrorRef.current) return;
     notify.error(
-      "Falha ao carregar arquivos",
-      "Não foi possível carregar os arquivos enviados.",
+      "Não foi possível carregar seus certificados",
+      "Tente novamente em instantes.",
     );
     hasShownLoadErrorRef.current = true;
   }, [isError]);
@@ -214,12 +229,12 @@ export function UploadCard({
         xhr.onerror = () => {
           const error =
             xhr.status === 0
-              ? "Nao foi possivel ler o arquivo para envio. Tente selecionar o arquivo pelo botao ou mova-o para uma pasta local antes de enviar."
+              ? "Não foi possível ler o arquivo. Selecione-o pelo botão ou copie-o para uma pasta do computador antes de enviar."
               : "Falha de conexão ao enviar arquivo.";
           resolve({ ok: false, error });
         };
         xhr.onabort = () => {
-          resolve({ ok: false, error: "Envio cancelado antes da conclusao." });
+          resolve({ ok: false, error: "Envio cancelado." });
         };
         xhr.onload = () => {
           if (xhr.status >= 200 && xhr.status < 300) {
@@ -245,7 +260,7 @@ export function UploadCard({
           resolve({
             ok: false,
             error:
-              "Nao foi possivel ler o arquivo para envio. Tente selecionar o arquivo pelo botao ou mova-o para uma pasta local antes de enviar.",
+              "Não foi possível ler o arquivo. Selecione-o pelo botão ou copie-o para uma pasta do computador antes de enviar.",
           });
         }
       });
@@ -272,37 +287,40 @@ export function UploadCard({
       notify.success("Arquivo excluído", "O arquivo foi removido com sucesso.");
     } catch (error) {
       notify.error(
-        "Falha ao excluir arquivo",
+        "Não foi possível excluir o certificado",
         error instanceof Error
           ? error.message
-          : "Não foi possível excluir o arquivo.",
+          : "Tente novamente em instantes.",
       );
     } finally {
       setDeletingId((currentId) => (currentId === id ? null : currentId));
     }
   };
 
-  return (
-    <Card className={cn("mx-auto w-full max-w-3xl", className)}>
-      <Card.Header className="space-y-2 text-center">
-        <Card.Title className="text-2xl font-bold tracking-tight sm:text-3xl">
-          {title}
-        </Card.Title>
-        <Card.Description className="mx-auto max-w-md text-sm leading-relaxed text-muted-foreground sm:text-base">
-          {subtitle}
-        </Card.Description>
-      </Card.Header>
+  const onboardingContent = studentComplementarOnboarding(useHourLimits());
+  const onboarding = useOnboarding(onboardingContent.key);
 
-      <Card.Content className="space-y-6">
-        <Collapsible
-          disabled={showLoadingSkeleton}
-          className="rounded-lg border bg-muted/30 shadow-sm"
-        >
+  return (
+    <>
+      <OnboardingDialog
+        open={onboarding.open}
+        onOpenChange={onboarding.setOpen}
+        content={onboardingContent}
+      />
+
+      <PageHeader
+        title={title}
+        description={subtitle}
+        help={<OnboardingButton onClick={() => onboarding.setOpen(true)} />}
+      />
+
+      <Card className={cn("gap-0 overflow-hidden py-0 sm:py-0", className)}>
+        <Collapsible disabled={showLoadingSkeleton}>
           <CollapsibleTrigger asChild>
             <button
               type="button"
-              className="group w-full rounded-lg p-4 text-left outline-none transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:hover:bg-transparent"
-              aria-label="Horas aprovadas: ver horas por tipo"
+              className="group w-full p-4 text-left outline-none transition-colors hover:bg-muted/40 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50 disabled:cursor-default disabled:hover:bg-transparent sm:p-6"
+              aria-label="Ver horas aprovadas por tipo"
             >
               <HoursMeterSummary
                 approved={approvedHours}
@@ -318,14 +336,14 @@ export function UploadCard({
             </button>
           </CollapsibleTrigger>
 
-          <CollapsibleContent className="data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0">
-            <div className="border-t px-4 pt-3 pb-4">
+          <CollapsibleContent>
+            <div className="border-t px-4 py-4 sm:px-6">
               {hoursByType.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
                   Nenhuma hora aprovada ainda.
                 </p>
               ) : (
-                <ul className="space-y-3">
+                <ul className="stagger-children flex flex-col gap-3">
                   {hoursByType.map((item) => {
                     // Sem teto: a barra mostra a participação no limite total.
                     const reference = item.cap ?? limitValue ?? 0;
@@ -336,7 +354,7 @@ export function UploadCard({
                     const reachedCap =
                       item.cap !== null && item.hours >= item.cap;
                     return (
-                      <li key={item.key} className="space-y-1.5">
+                      <li key={item.key} className="flex flex-col gap-1.5">
                         <div className="flex items-center justify-between gap-3 text-sm">
                           <span
                             className="min-w-0 truncate text-foreground"
@@ -346,7 +364,7 @@ export function UploadCard({
                           </span>
                           <span className="flex shrink-0 items-center gap-2">
                             {reachedCap && (
-                              <Badge variant="approved">Teto atingido</Badge>
+                              <Badge variant="approved">Limite atingido</Badge>
                             )}
                             <span className="tabular-nums text-muted-foreground">
                               {item.cap === null ? (
@@ -354,7 +372,7 @@ export function UploadCard({
                                   <span className="font-medium text-foreground">
                                     {item.hours}h
                                   </span>{" "}
-                                  · sem teto
+                                  · sem limite
                                 </>
                               ) : (
                                 <>
@@ -380,17 +398,29 @@ export function UploadCard({
             </div>
           </CollapsibleContent>
         </Collapsible>
+      </Card>
 
-        <UploadInput
+      <Card>
+        <Card.Header>
+          <Card.Title>Enviar certificados</Card.Title>
+        </Card.Header>
+        <Card.Content>
+          <UploadInput
           multiple
           accept={uploadAccept}
           maxSize={MAX_UPLOAD_SIZE_BYTES}
           uploadFile={uploadSingleFile}
           onChange={(files) => onUpload?.(files)}
-        />
+          />
+        </Card.Content>
+      </Card>
 
-        {(showLoadingSkeleton || files.length > 0) && (
-          <div className="space-y-3">
+      {(showLoadingSkeleton || files.length > 0) && (
+        <Card>
+          <Card.Header>
+            <Card.Title>Certificados enviados</Card.Title>
+          </Card.Header>
+          <Card.Content>
             {/* table-fixed: o nome do arquivo ocupa o espaço restante (com
                 reticências) e Status/Ações nunca saem da tela no mobile. */}
             <Table className="table-fixed">
@@ -401,7 +431,7 @@ export function UploadCard({
                   <TableHead className="w-16 text-right">Ações</TableHead>
                 </TableRow>
               </TableHeader>
-              <TableBody>
+              <TableBody className="stagger-children">
                 {showLoadingSkeleton && (
                   <TableLoadingSkeleton rows={3} columns={3} />
                 )}
@@ -428,9 +458,12 @@ export function UploadCard({
                         </button>
                       </TableCell>
                       <TableCell>
-                        <Badge variant={status.variant} title={badgeTitle}>
-                          {status.label}
-                        </Badge>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Badge variant={status.variant} title={badgeTitle}>
+                            {status.label}
+                          </Badge>
+                          <EmailSourceBadge source={file.source} />
+                        </div>
                       </TableCell>
                       <TableCell className="text-right">
                         <Button
@@ -449,9 +482,9 @@ export function UploadCard({
                 })}
               </TableBody>
             </Table>
-          </div>
-        )}
-      </Card.Content>
+          </Card.Content>
+        </Card>
+      )}
 
       <FileViewerDialog
         open={viewingFile !== null}
@@ -461,6 +494,6 @@ export function UploadCard({
         fileUrl={viewingFile ? `/api/files/certificate/${viewingFile.id}` : ""}
         fileName={viewingFile?.title}
       />
-    </Card>
+    </>
   );
 }

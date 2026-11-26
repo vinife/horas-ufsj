@@ -1,10 +1,12 @@
 "use client";
 
+import { EntityHistory } from "@/components/features/auditoria/entity-history";
 import * as React from "react";
 import type { ComplementarHourType } from "@prisma/client";
 import { Save, Sparkles } from "lucide-react";
 import { notify } from "@/components/ds/feedback/notification";
 import { FileViewer } from "@/components/shared/file-viewer/file-viewer";
+import { FileViewerDialog } from "@/components/shared/file-viewer/file-viewer-dialog";
 import { Badge } from "@/components/ui/badge";
 import {
   Accordion,
@@ -35,6 +37,7 @@ import {
   COMPLEMENTAR_HOUR_TYPE_OPTIONS,
 } from "@/lib/constants/complementar-hour-types";
 import { cn } from "@/lib/utils";
+import { EmailSourceBadge } from "./email-source-badge";
 
 type FileStatus = "PENDENTE" | "APROVADO" | "REJEITADO";
 
@@ -53,6 +56,7 @@ export type StudentReviewFile = {
   aiSuggestedHourType?: ComplementarHourType | null;
   aiFeedback?: unknown;
   complementarHourType?: ComplementarHourType | null;
+  source?: "UPLOAD" | "EMAIL";
 };
 
 export type StudentReview = {
@@ -84,7 +88,7 @@ function formatStatus(status: FileStatus) {
     case "APROVADO":
       return { label: "Aprovado", variant: "approved" as const };
     case "REJEITADO":
-      return { label: "Rejeitado", variant: "denied" as const };
+      return { label: "Recusado", variant: "denied" as const };
     default:
       return { label: "Pendente", variant: "pending" as const };
   }
@@ -238,6 +242,11 @@ export function AdminDialog({
   onReject,
   onReview,
 }: AdminDialogProps) {
+  // Arquivo aberto em tela cheia (no mobile o viewer embutido é pequeno).
+  const [expandedFile, setExpandedFile] = React.useState<{
+    url: string;
+    name?: string;
+  } | null>(null);
   const [reviewStateByFileId, setReviewStateByFileId] = React.useState<
     Record<string, ReviewFormState>
   >({});
@@ -325,8 +334,8 @@ export function AdminDialog({
 
       if (file.status !== "PENDENTE") {
         notify.info(
-          "Arquivo já revisado",
-          "Este certificado já foi validado por um administrador.",
+          "Certificado já avaliado",
+          "Outro administrador já avaliou este certificado.",
         );
         return;
       }
@@ -334,7 +343,7 @@ export function AdminDialog({
       if (state.decision === null) {
         notify.warning(
           "Decisão obrigatória",
-          "Selecione Aprovar ou Negar antes de salvar.",
+          "Escolha aprovar ou recusar antes de salvar.",
         );
         return;
       }
@@ -348,7 +357,7 @@ export function AdminDialog({
       ) {
         notify.error(
           "Horas inválidas",
-          "Informe horas validadas entre 0 e 100.",
+          "Informe de 0 a 100 horas.",
         );
         return;
       }
@@ -358,8 +367,8 @@ export function AdminDialog({
 
       if (state.decision === "deny" && !finalCommentary) {
         notify.warning(
-          "Justificativa obrigatória",
-          "Adicione uma justificativa quando o arquivo for negado.",
+          "Motivo da recusa obrigatório",
+          "Explique ao aluno por que o certificado foi recusado.",
         );
         return;
       }
@@ -371,7 +380,7 @@ export function AdminDialog({
       ) {
         notify.error(
           "Tipo de horas obrigatório",
-          "Selecione o tipo de horas antes de aprovar.",
+          "Escolha o tipo de horas antes de aprovar.",
         );
         return;
       }
@@ -399,8 +408,8 @@ export function AdminDialog({
           }));
           if (!onApprove) {
             notify.info(
-              "Ação indisponível",
-              "A aprovação ainda não está configurada para este fluxo.",
+              "Não foi possível salvar",
+              "Recarregue a página e tente novamente.",
             );
             return;
           }
@@ -413,8 +422,8 @@ export function AdminDialog({
           }));
           if (!onReject) {
             notify.info(
-              "Ação indisponível",
-              "A rejeição ainda não está configurada para este fluxo.",
+              "Não foi possível salvar",
+              "Recarregue a página e tente novamente.",
             );
             return;
           }
@@ -430,15 +439,14 @@ export function AdminDialog({
         }));
 
         notify.success(
-          state.decision === "allow" ? "Arquivo aprovado" : "Arquivo rejeitado",
-          `${file.title} foi avaliado com sucesso.`,
+          state.decision === "allow" ? "Certificado aprovado" : "Certificado recusado",
         );
       } catch (error) {
         notify.error(
-          "Falha ao salvar avaliação",
+          "Não foi possível salvar a avaliação",
           error instanceof Error
             ? error.message
-            : "Não foi possível salvar a avaliação.",
+            : "Tente novamente em instantes.",
         );
       } finally {
         setSavingByFileId((prev) => ({ ...prev, [file.id]: false }));
@@ -456,16 +464,11 @@ export function AdminDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
+      <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
-          <DialogTitle>
-            {student?.name ?? "Aluno"}{" "}
-            <span className="text-muted-foreground">
-              ({student?.email ?? "-"})
-            </span>
-          </DialogTitle>
+          <DialogTitle>{student?.name ?? "Aluno"}</DialogTitle>
           <DialogDescription>
-            Arquivos pendentes para revisao.
+            {student?.email ?? "-"} · Certificados pendentes de avaliação
           </DialogDescription>
         </DialogHeader>
 
@@ -511,6 +514,7 @@ export function AdminDialog({
                         <span className="text-xs text-muted-foreground">
                           {formatDate(file.createdAt)}
                         </span>
+                        <EmailSourceBadge source={file.source} />
                         {aiStatus ? (
                           <Badge
                             variant="outline"
@@ -542,7 +546,7 @@ export function AdminDialog({
                           <div className="grid w-full gap-4 sm:grid-cols-[minmax(0,1fr)_9rem] sm:items-end">
                             <div className="grid gap-2">
                               <span className="text-sm font-medium">
-                                Decisao
+                                Decisão
                               </span>
                               <RadioGroup
                                 value={state.decision ?? undefined}
@@ -566,14 +570,14 @@ export function AdminDialog({
                                 </label>
                                 <label className="flex min-h-11 sm:min-h-9 items-center gap-2 rounded-md border px-3 py-2 text-sm disabled:opacity-70">
                                   <RadioGroupItem value="deny" />
-                                  Negar
+                                  Recusar
                                 </label>
                               </RadioGroup>
                             </div>
 
                             <div className="grid gap-2">
                               <label className="text-sm font-medium">
-                                Horas validadas
+                                Horas aprovadas
                               </label>
                               <Input
                                 type="number"
@@ -676,7 +680,7 @@ export function AdminDialog({
                             <div className="min-h-0">
                               <div className="grid gap-2">
                                 <label className="text-sm font-medium">
-                                  Comentario (obrigatorio se negar)
+                                  Motivo da recusa
                                 </label>
                                 <textarea
                                   className="min-h-28 w-full resize-y rounded-md border border-input bg-transparent dark:bg-input/30 px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
@@ -685,7 +689,7 @@ export function AdminDialog({
                                     !isReviewed &&
                                     getAiFeedbackPlaceholder(file)
                                       ? (getAiFeedbackPlaceholder(file) ?? "")
-                                      : "Explique o motivo da negacao..."
+                                      : "Explique ao aluno por que o certificado foi recusado"
                                   }
                                   value={state.commentary}
                                   onChange={(event) => {
@@ -707,9 +711,14 @@ export function AdminDialog({
                           fileUrl={`/api/files/certificate/${file.id}`}
                           fileName={file.title}
                           className="h-64 lg:h-full"
+                          onExpand={() =>
+                            setExpandedFile({ url: `/api/files/certificate/${file.id}`, name: file.title })
+                          }
                         />
                       ) : null}
                     </div>
+
+                    <EntityHistory entityType="Certificate" entityId={file.id} />
 
                     <div className="flex w-full justify-end border-t pt-4">
                       <Button
@@ -722,12 +731,12 @@ export function AdminDialog({
                         {isSaving ? (
                           <>
                             <Spinner className="h-4 w-4" />
-                            Salvando...
+                            Salvando…
                           </>
                         ) : isReviewed ? (
                           <>
                             <Save className="h-4 w-4" />
-                            Revisado
+                            Avaliado
                           </>
                         ) : (
                           <>
@@ -744,6 +753,14 @@ export function AdminDialog({
             })}
           </Accordion>
         )}
+        <FileViewerDialog
+          open={expandedFile !== null}
+          onOpenChange={(open) => {
+            if (!open) setExpandedFile(null);
+          }}
+          fileUrl={expandedFile?.url ?? ""}
+          fileName={expandedFile?.name}
+        />
       </DialogContent>
     </Dialog>
   );

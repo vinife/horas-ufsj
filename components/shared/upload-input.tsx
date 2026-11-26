@@ -45,6 +45,26 @@ type UploadInputProps = {
   overlayContainerRef?: React.RefObject<HTMLElement | null>
 }
 
+/** "PDF, PNG ou JPG · até 25 MB", a partir do accept e do tamanho máximo. */
+function describeAccepted(accept?: Accept, maxSize?: number) {
+  const formats = Array.from(
+    new Set(
+      Object.values(accept ?? {})
+        .flat()
+        .map((ext) => ext.replace(/^\./, "").toUpperCase())
+        .map((ext) => (ext === "JPEG" ? "JPG" : ext)),
+    ),
+  )
+  const formatText =
+    formats.length > 1
+      ? `${formats.slice(0, -1).join(", ")} ou ${formats.at(-1)}`
+      : formats[0]
+  const sizeText = maxSize
+    ? `até ${Math.round(maxSize / 1_000_000)} MB`
+    : undefined
+  return [formatText, sizeText].filter(Boolean).join(" · ")
+}
+
 function eventHasFiles(event: DragEvent) {
   return Array.from(event.dataTransfer?.types ?? []).includes("Files")
 }
@@ -81,7 +101,7 @@ export function UploadInput({
         return { status: "error", error: result.error }
       }
 
-      notify.success("Upload concluído", `${file.name} foi enviado com sucesso.`)
+      notify.success("Envio concluído", `${file.name} foi enviado com sucesso.`)
       return { status: "success", result: file }
     },
     onRootError: (error) => {
@@ -235,6 +255,7 @@ export function UploadInput({
   }, [overlayContainerRef, isScoped])
 
   const isExpandedDropzone = isWindowDragActive || dropzone.isDragActive
+  const acceptedHint = describeAccepted(accept, maxSize)
 
   return (
     <Dropzone {...dropzone}>
@@ -250,15 +271,37 @@ export function UploadInput({
           />
         )}
 
-        <DropZoneArea className="flex-col px-6 py-8">
-          <div className="flex flex-col items-center gap-2 text-center">
-            <div className="flex h-11 w-11 items-center justify-center rounded-full border border-border bg-background text-foreground shadow-xs">
+        {/*
+          Com mouse (pointer-fine): área tracejada de arrastar e soltar.
+          Em telas de toque (pointer-coarse) não existe arrastar: a área vira
+          um botão de largura total para escolher do aparelho ou da nuvem,
+          com os formatos aceitos logo abaixo. Decidido pelo tipo de ponteiro
+          e não pela largura, para notebook/tablet com mouse manter o arrastar.
+        */}
+        <DropZoneArea className="flex-col border-dashed px-6 py-8 pointer-coarse:border-0 pointer-coarse:bg-transparent pointer-coarse:p-0">
+          <div className="flex w-full flex-col items-center gap-2 text-center pointer-coarse:gap-1.5">
+            <div className="flex h-11 w-11 items-center justify-center rounded-full border border-border bg-background text-foreground shadow-xs pointer-coarse:hidden">
               <UploadCloud className="h-5 w-5 text-muted-foreground" />
             </div>
-            <div className="text-sm font-medium leading-none">{label}</div>
-            <DropzoneDescription>{hint}</DropzoneDescription>
-            <DropzoneMessage />
-            <DropzoneTrigger className="mt-1">Selecionar</DropzoneTrigger>
+            <div className="text-sm font-medium leading-none pointer-coarse:hidden">
+              {label}
+            </div>
+            <DropzoneDescription className="pointer-coarse:hidden">
+              {hint}
+            </DropzoneDescription>
+            <DropzoneTrigger className="mt-1 inline-flex items-center justify-center gap-2 rounded-md text-sm pointer-coarse:order-first pointer-coarse:mt-0 pointer-coarse:h-11 pointer-coarse:w-full pointer-coarse:bg-primary pointer-coarse:text-primary-foreground pointer-coarse:hover:bg-primary/90">
+              <UploadCloud aria-hidden className="hidden size-4 pointer-coarse:block" />
+              <span className="pointer-coarse:hidden">Selecionar</span>
+              <span className="hidden pointer-coarse:inline">
+                {multiple ? "Escolher arquivos" : "Escolher arquivo"}
+              </span>
+            </DropzoneTrigger>
+            {acceptedHint ? (
+              <p className="text-xs text-muted-foreground pointer-fine:mt-1">
+                {acceptedHint}
+              </p>
+            ) : null}
+            <DropzoneMessage className="empty:hidden" />
           </div>
         </DropZoneArea>
 
@@ -280,8 +323,8 @@ export function UploadInput({
               </div>
               <DropzoneDescription className="max-w-sm text-sm">
                 {isScoped
-                  ? "A área de upload foi expandida por todo o diálogo."
-                  : "A área de upload foi expandida apenas pelo corpo da página."}
+                  ? "Solte os arquivos para enviar"
+                  : "Solte os arquivos para enviar"}
               </DropzoneDescription>
             </div>
           </DropZoneArea>
@@ -293,7 +336,7 @@ export function UploadInput({
               <DropzoneFileListItem
                 key={file.id}
                 file={file}
-                className="gap-1 border border-border bg-card py-1.5 pr-1.5 pl-3"
+                className="animate-in fade-in slide-in-from-top-1 gap-1 border border-border bg-card py-1.5 pr-1.5 pl-3 duration-200 ease-out-soft motion-reduce:animate-none"
               >
                 <div className="flex items-center gap-3">
                   <FileText className="size-4 shrink-0 text-muted-foreground" />
@@ -308,7 +351,7 @@ export function UploadInput({
                       // Bytes enviados; o servidor ainda está salvando no Drive.
                       <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
                         <Spinner className="size-3.5" />
-                        Processando...
+                        Processando…
                       </span>
                     ) : (
                       <span className="flex shrink-0 items-center gap-2">

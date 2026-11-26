@@ -24,15 +24,23 @@ export function FileViewerDialog({
 }: FileViewerDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] sm:max-w-2xl">
-        <DialogHeader>
+      {/* Mobile: tela cheia, o arquivo ocupa todo o espaço que sobra.
+          sm+: diálogo centralizado com altura fixa. */}
+      <DialogContent className="flex flex-col max-sm:h-dvh max-sm:max-h-none max-sm:max-w-none max-sm:rounded-none max-sm:border-0 max-sm:p-4 sm:h-[80dvh] sm:max-w-3xl">
+        <DialogHeader className="pe-8 text-left">
           <DialogTitle className="truncate">
             {fileName ?? "Visualizar arquivo"}
           </DialogTitle>
-          <DialogDescription>Pré-visualização do arquivo enviado.</DialogDescription>
+          <DialogDescription>
+            Pinça ou toque duplo para dar zoom.
+          </DialogDescription>
         </DialogHeader>
 
-        <FileViewer fileUrl={fileUrl} fileName={fileName} className="h-[60vh]" />
+        <FileViewer
+          fileUrl={fileUrl}
+          fileName={fileName}
+          className="min-h-0 flex-1"
+        />
       </DialogContent>
     </Dialog>
   );

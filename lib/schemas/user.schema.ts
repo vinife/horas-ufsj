@@ -35,6 +35,7 @@ export const updateUserStatusSchema = z.object({
   canManageExtensao: z.boolean().optional(),
   canManageEstagio: z.boolean().optional(),
   canManageUsers: z.boolean().optional(),
+  canViewAuditLog: z.boolean().optional(),
   reason: z.string().trim().max(280).optional(),
 });
 

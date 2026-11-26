@@ -7,8 +7,18 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { parseAsInteger, parseAsString, useQueryState } from "nuqs";
-import { ChevronDown, ChevronUp, Search } from "lucide-react";
+import Link from "next/link";
+import { ChevronDown, ChevronUp, Search, Settings } from "lucide-react";
+import { Button } from "@/components/ds/button";
+import { useAuth } from "@/components/providers/auth-provider";
 import { Card } from "@/components/ds/card";
+import { SegmentedControl } from "@/components/ds/data/segmented-control";
+import { Toolbar } from "@/components/ds/data/toolbar";
+import { PageHeader } from "@/components/layout/page";
+import { OnboardingButton } from "@/components/shared/onboarding/onboarding-button";
+import { OnboardingDialog } from "@/components/shared/onboarding/onboarding-dialog";
+import { useOnboarding } from "@/components/shared/onboarding/use-onboarding";
+import { ADMIN_USUARIOS_ONBOARDING } from "@/components/features/usuarios/users-onboarding";
 import { notify } from "@/components/ds/feedback/notification";
 import {
   PaginationControls,
@@ -24,7 +34,6 @@ import {
 } from "@/components/ds/badges/permission-badge";
 import { UserDialog } from "@/components/features/usuarios/user-dialog";
 import { Input } from "@/components/ui/input";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
   Table,
   TableBody,
@@ -45,6 +54,12 @@ type UsersCardProps = {
 };
 
 type RoleFilter = "all" | "admin" | "student";
+
+const ROLE_FILTER_OPTIONS = [
+  { value: "admin", label: "Administradores" },
+  { value: "student", label: "Alunos" },
+  { value: "all", label: "Todos" },
+] as const satisfies readonly { value: RoleFilter; label: string }[];
 type SortBy =
   | "name"
   | "email"
@@ -319,8 +334,8 @@ export function UsersCard({ title, className }: UsersCardProps) {
 
     if (hasShownLoadErrorRef.current) return;
     notify.error(
-      "Falha ao carregar usuários",
-      "Não foi possível carregar a lista de usuários.",
+      "Não foi possível carregar os usuários",
+      "Tente novamente em instantes.",
     );
     hasShownLoadErrorRef.current = true;
   }, [isError]);
@@ -345,17 +360,12 @@ export function UsersCard({ title, className }: UsersCardProps) {
         queryKey: ["admin-notification-counts"],
       });
       notify.success(
-        status === "APPROVED" ? "Usuário aprovado" : "Usuário rejeitado",
-        status === "APPROVED"
-          ? "A solicitação foi atualizada com sucesso."
-          : "A solicitação foi negada com sucesso.",
+        status === "APPROVED" ? "Acesso aprovado" : "Acesso recusado",
       );
     } catch (error) {
       notify.error(
-        "Falha ao atualizar solicitação",
-        error instanceof Error
-          ? error.message
-          : "Não foi possível atualizar a solicitação.",
+        "Não foi possível atualizar o acesso",
+        error instanceof Error ? error.message : "Tente novamente em instantes.",
       );
     } finally {
       setActionInFlightUserId(null);
@@ -368,6 +378,7 @@ export function UsersCard({ title, className }: UsersCardProps) {
       canManageExtensao?: boolean;
       canManageEstagio?: boolean;
       canManageUsers?: boolean;
+      canViewAuditLog?: boolean;
     },
   ) => {
     setIsSavingDialog(true);
@@ -380,11 +391,11 @@ export function UsersCard({ title, className }: UsersCardProps) {
       });
       setDialogOpen(false);
       setSelectedUser(null);
-      notify.success("Usuário atualizado", "As alterações foram salvas.");
+      notify.success("Alterações salvas");
     } catch (error) {
       notify.error(
-        "Falha ao salvar alterações",
-        error instanceof Error ? error.message : "Não foi possível salvar.",
+        "Não foi possível salvar as alterações",
+        error instanceof Error ? error.message : "Tente novamente em instantes.",
       );
     } finally {
       setIsSavingDialog(false);
@@ -407,61 +418,84 @@ export function UsersCard({ title, className }: UsersCardProps) {
   const isPendingUser = (user: UsersResponse["users"][number]) =>
     user.accessStatus === "PENDING";
 
+  const onboarding = useOnboarding(ADMIN_USUARIOS_ONBOARDING.key);
+  const { user: authUser } = useAuth();
+  const canManageSettings = Boolean(authUser?.permissions.canManageUsers);
+
   return (
-    <Card className={cn("flex h-full min-h-0 flex-col", className)}>
-      <Card.Header className="justify-center">
-        <Card.Title className="text-xl sm:text-2xl text-center font-bold">
-          {title}
-        </Card.Title>
-      </Card.Header>
+    <>
+      <OnboardingDialog
+        open={onboarding.open}
+        onOpenChange={onboarding.setOpen}
+        content={ADMIN_USUARIOS_ONBOARDING}
+      />
 
-      <Card.Content className="flex min-h-0 flex-1 flex-col gap-5">
-        <form
-          className="relative mx-auto w-full sm:max-w-md -mt-6"
-          onSubmit={(event) => {
-            event.preventDefault();
-            setSearchValue(draftSearchValue, { history: "replace" });
-            setCurrentPage(1, { history: "replace" });
-          }}
-        >
-          <Input
-            value={draftSearchValue}
-            onChange={(event) => setDraftSearchValue(event.target.value)}
-            placeholder="Buscar por nome ou email..."
-            className="pr-10"
-          />
-          <button
-            type="submit"
-            aria-label="Buscar"
-            className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+      <PageHeader
+        title={title}
+        help={<OnboardingButton onClick={() => onboarding.setOpen(true)} />}
+        actions={
+          canManageSettings ? (
+            <Button asChild intent="tertiary" className="gap-2">
+              <Link href="/admin/configuracoes">
+                <Settings className="h-4 w-4" />
+                Configurações
+              </Link>
+            </Button>
+          ) : undefined
+        }
+        description={
+          meta
+            ? `${meta.totalItems} usuário${meta.totalItems === 1 ? "" : "s"}${
+                meta.pendingItems
+                  ? ` · ${meta.pendingItems} aguardando aprovação`
+                  : ""
+              }`
+            : "Aprove acessos e defina as permissões de cada usuário."
+        }
+      />
+
+      <Toolbar
+        start={
+          <form
+            className="relative w-full"
+            role="search"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setSearchValue(draftSearchValue, { history: "replace" });
+              setCurrentPage(1, { history: "replace" });
+            }}
           >
-            <Search className="h-4 w-4" />
-          </button>
-        </form>
+            <Input
+              value={draftSearchValue}
+              onChange={(event) => setDraftSearchValue(event.target.value)}
+              placeholder="Buscar por nome ou e-mail"
+              aria-label="Buscar usuário"
+              className="pr-10"
+            />
+            <button
+              type="submit"
+              aria-label="Buscar"
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+            >
+              <Search className="h-4 w-4" />
+            </button>
+          </form>
+        }
+        end={
+          <SegmentedControl
+            aria-label="Filtrar por perfil"
+            value={roleFilter}
+            onValueChange={(value) => {
+              setRoleFilterParam(value, { history: "replace" });
+              setCurrentPage(1, { history: "replace" });
+            }}
+            options={ROLE_FILTER_OPTIONS}
+          />
+        }
+      />
 
-        <RadioGroup
-          value={roleFilter}
-          onValueChange={(value) => {
-            const normalized = normalizeRoleFilter(value);
-            setRoleFilterParam(normalized, { history: "replace" });
-            setCurrentPage(1, { history: "replace" });
-          }}
-          className="mx-auto -mt-3 grid w-full sm:max-w-md grid-cols-3 gap-2"
-        >
-          <label className="flex items-center justify-center gap-2 rounded-md border px-3 py-2 text-sm">
-            <RadioGroupItem value="admin" />
-            Administradores
-          </label>
-          <label className="flex items-center justify-center gap-2 rounded-md border px-3 py-2 text-sm">
-            <RadioGroupItem value="student" />
-            Alunos
-          </label>
-          <label className="flex items-center justify-center gap-2 rounded-md border px-3 py-2 text-sm">
-            <RadioGroupItem value="all" />
-            Todos
-          </label>
-        </RadioGroup>
-
+      <Card className={cn("min-h-0 flex-1", className)}>
+      <Card.Content className="flex min-h-0 flex-1 flex-col gap-4">
         {isError ? (
           <div className="text-sm text-muted-foreground">
             Tente novamente em instantes.
@@ -472,33 +506,33 @@ export function UsersCard({ title, className }: UsersCardProps) {
           <Table className="table-fixed">
             <TableHeader>
               <TableRow>
-                <TableHead className="w-[28%]">
+                <TableHead className="sm:w-[28%]">
                   <SortHeader label="Nome" field="name" />
                 </TableHead>
-                <TableHead className="w-[25%]">
-                  <SortHeader label="Email" field="email" />
+                <TableHead className="hidden sm:table-cell sm:w-[25%]">
+                  <SortHeader label="E-mail" field="email" />
                 </TableHead>
-                <TableHead className="w-[6%]">
+                <TableHead className="w-12 sm:w-[6%]">
                   <div className="flex justify-center">
                     <SortHeader label="Status" field="status" />
                   </div>
                 </TableHead>
-                <TableHead className="w-[6%]">
+                <TableHead className="w-12 sm:w-[6%]">
                   <div className="flex justify-center">
                     <SortHeader label="Perfil" field="role" />
                   </div>
                 </TableHead>
-                <TableHead className="w-[20%]">
+                <TableHead className="hidden sm:table-cell sm:w-[20%]">
                   <SortHeader label="Permissões" field="permissions" />
                 </TableHead>
-                <TableHead className="w-[15%] text-right">
+                <TableHead className="w-24 text-right sm:w-[15%]">
                   <SortHeader label="Cadastro" field="createdAt" alignRight />
                 </TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody>
+            <TableBody className="stagger-children">
               {showLoadingSkeleton ? (
-                <TableLoadingSkeleton rows={6} columns={6} />
+                <TableLoadingSkeleton rows={6} columns={6} hiddenOnMobile={[1, 4]} />
               ) : !isError && users.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={6} className="text-muted-foreground">
@@ -531,13 +565,17 @@ export function UsersCard({ title, className }: UsersCardProps) {
                       }}
                     >
                       <TableCell className="max-w-60">
-                        <div className="flex items-center gap-2">
+                        <div className="flex min-w-0 flex-col">
                           <span className="truncate font-medium">
                             {user.name ?? "-"}
                           </span>
+                          {/* No mobile a coluna de e-mail some; ele vem aqui. */}
+                          <span className="truncate text-xs text-muted-foreground sm:hidden">
+                            {user.email}
+                          </span>
                         </div>
                       </TableCell>
-                      <TableCell className="max-w-70 truncate">
+                      <TableCell className="hidden max-w-70 truncate sm:table-cell">
                         {user.email}
                       </TableCell>
                       <TableCell className="text-center">
@@ -551,7 +589,7 @@ export function UsersCard({ title, className }: UsersCardProps) {
                           <RoleBadge role={user.role} iconOnly />
                         </div>
                       </TableCell>
-                      <TableCell className="overflow-hidden">
+                      <TableCell className="hidden overflow-hidden sm:table-cell">
                         {renderPermissionSummary(user)}
                       </TableCell>
                       <TableCell className="relative min-w-32 text-right text-sm text-muted-foreground">
@@ -605,6 +643,7 @@ export function UsersCard({ title, className }: UsersCardProps) {
           onSave={handleDialogSave}
         />
       </Card.Content>
-    </Card>
+      </Card>
+    </>
   );
 }

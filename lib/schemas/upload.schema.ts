@@ -100,7 +100,7 @@ export const reviewCertificateSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["commentary"],
-        message: "Comentário é obrigatório ao negar o certificado.",
+        message: "Informe o motivo da recusa.",
       });
     }
   });

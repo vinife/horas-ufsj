@@ -30,7 +30,7 @@ const approveInternshipSubmissionSchema = z
 const denyInternshipSubmissionSchema = z.object({
   decision: z.literal("deny"),
   commentary: trimmedString
-    .min(1, { message: "Comentário é obrigatório ao negar a submissão." })
+    .min(1, { message: "Informe o motivo da recusa." })
     .max(1000),
 });
 

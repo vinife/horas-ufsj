@@ -15,6 +15,7 @@ relevantes de "Certificate" escritas por este worker:
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -24,8 +25,12 @@ import psycopg2
 from psycopg2.extensions import connection as PgConnection
 from psycopg2.extras import Json, RealDictCursor
 
+from src.audit import ai_changes, insert_audit, short_reason
+
 # import csv
 # import json
+
+logger = logging.getLogger(__name__)
 
 
 class Database:
@@ -81,6 +86,25 @@ class Database:
             return None
         return await asyncio.to_thread(self._get_certificate, certificate_id)
 
+    def _get_hour_settings(self) -> Any:
+        with self._connect() as conn, conn.cursor() as cursor:
+            cursor.execute(
+                'SELECT "value" FROM "SystemSetting" WHERE "key" = %s;', ("hours",)
+            )
+            row = cast(dict[str, Any] | None, cursor.fetchone())
+            return row["value"] if row else None
+
+    async def get_hour_settings(self) -> Any:
+        """
+        Configuração "hours" salva pelo admin (JSON) ou None. Em erro (ex.: banco
+        sem a tabela ainda) devolve None e o worker usa os padrões de rules.py.
+        """
+        try:
+            return await asyncio.to_thread(self._get_hour_settings)
+        except Exception as exc:  # noqa: BLE001 — nunca derruba a análise
+            logger.warning("Não foi possível ler a configuração de horas: %s", exc)
+            return None
+
     def _get_approved_hours_by_type(
         self, user_id: str, hour_type: str, exclude_certificate_id: str
     ) -> int:
@@ -123,6 +147,11 @@ class Database:
         if certificate_id:
             await asyncio.to_thread(self._set_processing_status, certificate_id)
 
+    _AI_FIELDS_SQL = (
+        'SELECT "aiStatus", "aiDecision", "aiSuggestedHours", "aiSuggestedHourType" '
+        'FROM "Certificate" WHERE "id" = %s FOR UPDATE;'
+    )
+
     def _save_ai_result(
         self,
         certificate_id: str,
@@ -132,8 +161,13 @@ class Database:
         hour_type: str | None,
         feedback: str | None,
         raw: dict[str, Any],
+        job_id: str | None = None,
     ) -> None:
+        # Uma transação: lê o estado anterior, grava o resultado e o evento de
+        # auditoria. Se a auditoria falhar, o resultado também é desfeito.
         with self._connect() as conn, conn.cursor() as cursor:
+            cursor.execute(self._AI_FIELDS_SQL, (certificate_id,))
+            before = cursor.fetchone()
             cursor.execute(
                 """
                 UPDATE "Certificate"
@@ -148,6 +182,21 @@ class Database:
                 """,
                 (decision, title, hours, hour_type, feedback, Json(raw), certificate_id),
             )
+            insert_audit(
+                cursor,
+                action="certificate.ai_analysis.complete",
+                certificate_id=certificate_id,
+                changes=ai_changes(
+                    dict(before) if before else None,
+                    {
+                        "aiStatus": "COMPLETED",
+                        "aiDecision": decision,
+                        "aiSuggestedHours": hours,
+                        "aiSuggestedHourType": hour_type,
+                    },
+                ),
+                metadata={"jobId": job_id, "model": raw.get("model_used")},
+            )
 
     async def save_ai_result(
         self,
@@ -159,8 +208,9 @@ class Database:
         hour_type: str | None,
         feedback: str | None,
         raw: dict[str, Any],
+        job_id: str | None = None,
     ) -> None:
-        """Grava o resultado da IA (aiStatus = COMPLETED)."""
+        """Grava o resultado da IA (aiStatus = COMPLETED) e o evento de auditoria."""
         await asyncio.to_thread(
             self._save_ai_result,
             certificate_id,
@@ -170,10 +220,15 @@ class Database:
             hour_type,
             feedback,
             raw,
+            job_id,
         )
 
-    def _mark_failed(self, certificate_id: str, message: str) -> None:
+    def _mark_failed(self, certificate_id: str, message: str, job_id: str | None = None) -> None:
         with self._connect() as conn, conn.cursor() as cursor:
+            cursor.execute(self._AI_FIELDS_SQL, (certificate_id,))
+            before = cursor.fetchone()
+            if before is None:
+                return
             cursor.execute(
                 """
                 UPDATE "Certificate"
@@ -182,11 +237,19 @@ class Database:
                 """,
                 (message, certificate_id),
             )
+            insert_audit(
+                cursor,
+                action="certificate.ai_analysis.fail",
+                certificate_id=certificate_id,
+                changes=ai_changes(dict(before), {"aiStatus": "FAILED"}),
+                metadata={"jobId": job_id, "reason": short_reason(message)},
+                outcome="error",
+            )
 
-    async def mark_failed(self, certificate_id: str, message: str) -> None:
-        """Marca a análise como FAILED sem tocar nos demais campos."""
+    async def mark_failed(self, certificate_id: str, message: str, job_id: str | None = None) -> None:
+        """Marca a análise como FAILED (sem tocar nos demais campos) e audita."""
         if certificate_id:
-            await asyncio.to_thread(self._mark_failed, certificate_id, message)
+            await asyncio.to_thread(self._mark_failed, certificate_id, message, job_id)
 
     # ==================================================================
     # Fases 2 e 3 (treinamento / modelo fine-tunado) — DESATIVADAS.

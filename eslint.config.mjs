@@ -43,6 +43,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Bundle gerado do mail-worker (bun run build:mail-worker)
+    "dist/**",
   ]),
 ]);
 

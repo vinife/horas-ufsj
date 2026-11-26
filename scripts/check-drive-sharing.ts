@@ -1,4 +1,3 @@
-import "dotenv/config";
 import { getDriveClient } from "../lib/drive";
 import { db } from "../lib/db";
 
@@ -11,7 +10,7 @@ import { db } from "../lib/db";
  * sure is to ask Drive directly what permissions the file currently has.
  *
  * Usage:
- *   bunx tsx scripts/check-drive-sharing.ts [fileId]
+ *   bun --conditions=react-server scripts/check-drive-sharing.ts [fileId]
  *
  * With no fileId, it looks up the most recently uploaded file across
  * Certificate and InternshipSubmission and checks that one.

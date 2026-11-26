@@ -10,6 +10,14 @@ import {
 import { parseAsInteger, parseAsString, useQueryState } from "nuqs";
 import { ChevronDown, ChevronUp, Search } from "lucide-react";
 import { Card } from "@/components/ds/card";
+import { SegmentedControl } from "@/components/ds/data/segmented-control";
+import { Toolbar } from "@/components/ds/data/toolbar";
+import { PageHeader } from "@/components/layout/page";
+import { OnboardingButton } from "@/components/shared/onboarding/onboarding-button";
+import { OnboardingDialog } from "@/components/shared/onboarding/onboarding-dialog";
+import { useOnboarding } from "@/components/shared/onboarding/use-onboarding";
+import { adminComplementarOnboarding } from "@/components/features/complementar/complementar-onboarding";
+import { useHourLimits } from "@/components/shared/hour-limits/use-hour-limits";
 import { DeadlineIndicator } from "@/components/ds/feedback/deadline-indicator";
 import { AdminDialog, type StudentReview } from "@/components/features/complementar/complementar-admin-dialog";
 import { notify } from "@/components/ds/feedback/notification";
@@ -20,7 +28,6 @@ import {
 } from "@/components/ds/data/table-pagination";
 import { TableLoadingSkeleton } from "@/components/ds/data/table-loading-skeleton";
 import { Input } from "@/components/ui/input";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
   Table,
   TableBody,
@@ -39,6 +46,18 @@ import { cn } from "@/lib/utils";
 type SortBy = "deadline" | "name" | "email";
 type SortDir = "asc" | "desc";
 type StatusFilter = "pending" | "reviewed" | "all";
+
+const STATUS_FILTER_OPTIONS = [
+  { value: "pending", label: "Pendentes" },
+  { value: "reviewed", label: "Avaliados" },
+  { value: "all", label: "Todos" },
+] as const satisfies readonly { value: StatusFilter; label: string }[];
+
+const STATUS_FILTER_DESCRIPTION: Record<StatusFilter, string> = {
+  pending: "com certificados pendentes",
+  reviewed: "com certificados avaliados",
+  all: "com certificados enviados",
+};
 
 type DeadlineInfo = {
   deadlineDate: string;
@@ -114,7 +133,7 @@ function toStatusFilter(value: string): StatusFilter {
 }
 
 export function AdminCard({
-  title = "Comprovantes enviados",
+  title = "Certificados enviados",
   uploadType,
   className,
   onApprove,
@@ -265,8 +284,8 @@ export function AdminCard({
 
     if (hasShownLoadErrorRef.current) return;
     notify.error(
-      "Falha ao carregar comprovantes",
-      "Não foi possível carregar os arquivos pendentes.",
+      "Não foi possível carregar os certificados",
+      "Tente novamente em instantes.",
     );
     hasShownLoadErrorRef.current = true;
   }, [isError]);
@@ -310,63 +329,69 @@ export function AdminCard({
     setIsDialogOpen(true);
   };
 
+  const onboardingContent = adminComplementarOnboarding(useHourLimits());
+  const onboarding = useOnboarding(onboardingContent.key);
+
   return (
-    <Card className={cn("flex h-full min-h-0 flex-col", className)}>
-      <Card.Header className="justify-center">
-        <Card.Title className="text-xl sm:text-2xl text-center font-bold">
-          {title}
-        </Card.Title>
-      </Card.Header>
+    <>
+      <OnboardingDialog
+        open={onboarding.open}
+        onOpenChange={onboarding.setOpen}
+        content={onboardingContent}
+      />
 
-      <Card.Content className="flex min-h-0 flex-1 flex-col gap-5">
-        <form
-          className="relative mx-auto w-full sm:max-w-md -mt-6"
-          onSubmit={(event) => {
-            event.preventDefault();
-            setSearchValue(draftSearchValue, { history: "replace" });
-            setCurrentPage(1, { history: "replace" });
-          }}
-        >
-          <Input
-            value={draftSearchValue}
-            onChange={(event) => setDraftSearchValue(event.target.value)}
-            placeholder="Buscar aluno por nome ou email..."
-            className="pr-10 "
-          />
-          <button
-            type="submit"
-            aria-label="Buscar"
-            className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+      <PageHeader
+        title={title}
+        help={<OnboardingButton onClick={() => onboarding.setOpen(true)} />}
+        description={
+          meta
+            ? `${meta.totalItems} aluno${meta.totalItems === 1 ? "" : "s"} ${STATUS_FILTER_DESCRIPTION[statusFilter]}`
+            : "Avalie os certificados enviados pelos alunos."
+        }
+      />
+
+      <Toolbar
+        start={
+          <form
+            className="relative w-full"
+            role="search"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setSearchValue(draftSearchValue, { history: "replace" });
+              setCurrentPage(1, { history: "replace" });
+            }}
           >
-            <Search className="h-4 w-4" />
-          </button>
-        </form>
+            <Input
+              value={draftSearchValue}
+              onChange={(event) => setDraftSearchValue(event.target.value)}
+              placeholder="Buscar por nome ou e-mail"
+              aria-label="Buscar aluno"
+              className="pr-10"
+            />
+            <button
+              type="submit"
+              aria-label="Buscar"
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+            >
+              <Search className="h-4 w-4" />
+            </button>
+          </form>
+        }
+        end={
+          <SegmentedControl
+            aria-label="Filtrar por status"
+            value={statusFilter}
+            onValueChange={(value) => {
+              setStatusFilter(value, { history: "replace" });
+              setCurrentPage(1, { history: "replace" });
+            }}
+            options={STATUS_FILTER_OPTIONS}
+          />
+        }
+      />
 
-        {/* No mobile os filtros viram um controle segmentado: o círculo do
-            rádio fica só para leitores de tela e a opção marcada é destacada. */}
-        <RadioGroup
-          value={statusFilter}
-          onValueChange={(value) => {
-            const nextFilter = toStatusFilter(value);
-            setStatusFilter(nextFilter, { history: "replace" });
-            setCurrentPage(1, { history: "replace" });
-          }}
-          className="mx-auto -mt-3 grid w-full sm:max-w-md grid-cols-3 gap-2"
-        >
-          <label className="flex min-w-0 cursor-pointer items-center justify-center gap-2 rounded-md border px-1.5 py-2 text-sm sm:px-3 max-sm:has-[[data-state=checked]]:border-primary max-sm:has-[[data-state=checked]]:bg-muted max-sm:has-[[data-state=checked]]:font-medium">
-            <RadioGroupItem value="pending" className="max-sm:sr-only" />
-            Pendentes
-          </label>
-          <label className="flex min-w-0 cursor-pointer items-center justify-center gap-2 rounded-md border px-1.5 py-2 text-sm sm:px-3 max-sm:has-[[data-state=checked]]:border-primary max-sm:has-[[data-state=checked]]:bg-muted max-sm:has-[[data-state=checked]]:font-medium">
-            <RadioGroupItem value="reviewed" className="max-sm:sr-only" />
-            Revisados
-          </label>
-          <label className="flex min-w-0 cursor-pointer items-center justify-center gap-2 rounded-md border px-1.5 py-2 text-sm sm:px-3 max-sm:has-[[data-state=checked]]:border-primary max-sm:has-[[data-state=checked]]:bg-muted max-sm:has-[[data-state=checked]]:font-medium">
-            <RadioGroupItem value="all" className="max-sm:sr-only" />
-            Todos
-          </label>
-        </RadioGroup>
-
+      <Card className={cn("min-h-0 flex-1", className)}>
+      <Card.Content className="flex min-h-0 flex-1 flex-col gap-4">
         {isError && (
           <div className="text-sm text-muted-foreground">
             Tente novamente em instantes.
@@ -381,7 +406,7 @@ export function AdminCard({
                   <SortHeader label="Aluno" field="name" />
                 </TableHead>
                 <TableHead className="hidden sm:table-cell w-[40%] text-left">
-                  <SortHeader label="Email" field="email" />
+                  <SortHeader label="E-mail" field="email" />
                 </TableHead>
                 <TableHead className="w-16 text-center sm:w-[16%]">
                   <span className="inline-flex w-full items-center justify-center tracking-wide text-muted-foreground">
@@ -393,13 +418,13 @@ export function AdminCard({
                 </TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody>
+            <TableBody className="stagger-children">
               {showLoadingSkeleton ? (
-                <TableLoadingSkeleton rows={6} columns={4} />
+                <TableLoadingSkeleton rows={6} columns={4} hiddenOnMobile={[1]} />
               ) : !isError && students.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={4} className="text-muted-foreground">
-                    Nenhum aluno com arquivos pendentes.
+                    Nenhum aluno com certificados pendentes.
                   </TableCell>
                 </TableRow>
               ) : (
@@ -481,6 +506,7 @@ export function AdminCard({
           onReview={handleReview}
         />
       </Card.Content>
-    </Card>
+      </Card>
+    </>
   );
 }

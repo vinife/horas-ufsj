@@ -1,5 +1,7 @@
 import "server-only";
 
+import { audit } from "@/lib/audit/audit";
+import { diffChanges } from "@/lib/audit/diff";
 import { db } from "@/lib/db";
 import {
   ensureChildFolder,
@@ -7,11 +9,12 @@ import {
   getDriveClient,
 } from "@/lib/drive";
 import { notifyHourMilestones } from "@/lib/email/hour-milestones";
-import { enqueueEmail } from "@/lib/email/queue";
+import { enqueueMail } from "@/lib/email/queue";
 import {
   coordinatorNotificationEmail,
   studentStatusUpdateEmail,
 } from "@/lib/email/templates";
+import { getTemplateContent } from "@/lib/email/template-content";
 import type {
   ExtensionProjectFormInput,
   ReviewExtensionCertificateInput,
@@ -36,29 +39,50 @@ const EXTENSION_DRIVE_FOLDER = "Extensao";
 // Aluno
 // ---------------------------------------------------------------------------
 
+/** Campos do projeto registrados na auditoria (antes → depois). */
+const PROJECT_FIELDS = [
+  "title",
+  "coordinatorName",
+  "coordinatorEmail",
+  "coordinatorInstitution",
+  "workPlan",
+  "status",
+  "feedback",
+] as const;
+
 export async function createExtensionProject(
   session: SessionPayload,
   input: ExtensionProjectFormInput,
 ) {
-  const created = await db.extensionProject.create({
-    data: {
-      userId: session.sub,
-      title: input.title,
-      coordinatorName: input.coordinatorName,
-      coordinatorEmail: input.coordinatorEmail,
-      coordinatorInstitution: input.coordinatorInstitution,
-      workPlan: input.workPlan,
-      status: "PENDING",
-    },
-    include: { certificate: true },
+  const created = await db.$transaction(async (tx) => {
+    const project = await tx.extensionProject.create({
+      data: {
+        userId: session.sub,
+        title: input.title,
+        coordinatorName: input.coordinatorName,
+        coordinatorEmail: input.coordinatorEmail,
+        coordinatorInstitution: input.coordinatorInstitution,
+        workPlan: input.workPlan,
+        status: "PENDING",
+      },
+      include: { certificate: true },
+    });
+    await audit(tx, {
+      action: "extension.project.create",
+      entityType: "ExtensionProject",
+      entityId: project.id,
+      changes: diffChanges(null, project, { fields: PROJECT_FIELDS }),
+      metadata: { studentId: session.sub },
+    });
+    return project;
   });
 
   const { subject, html } = coordinatorNotificationEmail({
     coordinatorName: input.coordinatorName,
     studentName: session.name ?? session.email ?? "um(a) aluno(a)",
     projectTitle: input.title,
-  });
-  await enqueueEmail({ to: input.coordinatorEmail, subject, html });
+  }, await getTemplateContent("coordinatorNotification"));
+  await enqueueMail({ to: input.coordinatorEmail, subject, html });
 
   return toProjectPayload(created);
 }
@@ -78,22 +102,32 @@ export async function resubmitExtensionProject(
 
   if (project.status !== "REJECTED") {
     throw conflict(
-      "Apenas propostas rejeitadas podem ser corrigidas e reenviadas.",
+      "Só projetos recusados podem ser corrigidos e reenviados.",
     );
   }
 
-  const updated = await db.extensionProject.update({
-    where: { id: project.id },
-    data: {
-      title: input.title,
-      coordinatorName: input.coordinatorName,
-      coordinatorEmail: input.coordinatorEmail,
-      coordinatorInstitution: input.coordinatorInstitution,
-      workPlan: input.workPlan,
-      status: "PENDING",
-      feedback: null,
-    },
-    include: { certificate: true },
+  const updated = await db.$transaction(async (tx) => {
+    const result = await tx.extensionProject.update({
+      where: { id: project.id },
+      data: {
+        title: input.title,
+        coordinatorName: input.coordinatorName,
+        coordinatorEmail: input.coordinatorEmail,
+        coordinatorInstitution: input.coordinatorInstitution,
+        workPlan: input.workPlan,
+        status: "PENDING",
+        feedback: null,
+      },
+      include: { certificate: true },
+    });
+    await audit(tx, {
+      action: "extension.project.resubmit",
+      entityType: "ExtensionProject",
+      entityId: project.id,
+      changes: diffChanges(project, result, { fields: PROJECT_FIELDS }),
+      metadata: { studentId: userId },
+    });
+    return result;
   });
 
   return toProjectPayload(updated);
@@ -180,8 +214,9 @@ export async function uploadExtensionCertificate(
 
   const existingCertificateId = project.certificate?.id;
 
-  const certificate = existingCertificateId
-    ? await db.certificate.update({
+  const certificate = await db.$transaction(async (tx) => {
+    const saved = existingCertificateId
+    ? await tx.certificate.update({
         where: { id: existingCertificateId },
         data: {
           fileUrl,
@@ -200,7 +235,7 @@ export async function uploadExtensionCertificate(
           aiRaw: Prisma.DbNull,
         },
       })
-    : await db.certificate.create({
+    : await tx.certificate.create({
         data: {
           title: project.title,
           certificatetype: "EXTENSAO",
@@ -211,6 +246,14 @@ export async function uploadExtensionCertificate(
           extensionProjectId: project.id,
         } satisfies Prisma.CertificateUncheckedCreateInput,
       });
+    await audit(tx, {
+      action: "extension.certificate.upload",
+      entityType: "ExtensionProject",
+      entityId: project.id,
+      metadata: { certificateId: saved.id, replaced: Boolean(existingCertificateId), studentId: session.sub },
+    });
+    return saved;
+  });
 
   await enqueueCertificateOrFlag(certificate.id);
 
@@ -242,24 +285,34 @@ export async function reviewExtensionProject(
   const approving = input.decision === "allow";
   const commentary = input.commentary?.trim() || null;
 
-  const updated = await db.extensionProject.update({
-    where: { id: project.id },
-    data: approving
-      ? { status: "ACTIVE", feedback: null }
-      : { status: "REJECTED", feedback: commentary },
-    include: adminExtensionInclude,
+  const updated = await db.$transaction(async (tx) => {
+    const result = await tx.extensionProject.update({
+      where: { id: project.id },
+      data: approving
+        ? { status: "ACTIVE", feedback: null }
+        : { status: "REJECTED", feedback: commentary },
+      include: adminExtensionInclude,
+    });
+    await audit(tx, {
+      action: "extension.project.review",
+      entityType: "ExtensionProject",
+      entityId: project.id,
+      changes: diffChanges(project, result, { fields: ["status", "feedback"] }),
+      metadata: { decision: input.decision, studentId: project.userId },
+    });
+    return result;
   });
 
   if (updated.user.email) {
     const { subject, html } = studentStatusUpdateEmail({
       studentName: updated.user.name ?? "aluno(a)",
       itemLabel: `Extensão: ${updated.title}`,
-      statusHeadline: approving ? "Proposta aprovada" : "Proposta rejeitada",
+      statusHeadline: approving ? "Projeto aprovado" : "Projeto recusado",
       message: approving
-        ? `Sua proposta de extensão "${updated.title}" foi aprovada. Você já pode enviar o certificado assinado.`
-        : `Sua proposta de extensão "${updated.title}" foi rejeitada. Motivo: ${updated.feedback ?? "não informado"}.`,
-    });
-    await enqueueEmail({ to: updated.user.email, subject, html });
+        ? `Seu projeto de extensão "${updated.title}" foi aprovado. Você já pode enviar o certificado assinado.`
+        : `Seu projeto de extensão "${updated.title}" foi recusado. Motivo: ${updated.feedback ?? "não informado"}.`,
+    }, await getTemplateContent("studentStatus"));
+    await enqueueMail({ to: updated.user.email, subject, html });
   }
 
   return toAdminProjectPayload(updated);
@@ -284,23 +337,31 @@ export async function reviewExtensionCertificate(
   const approving = input.decision === "allow";
   const commentary = input.commentary?.trim() || null;
 
-  if (approving) {
-    await db.$transaction([
-      db.certificate.update({
-        where: { id: project.certificate.id },
-        data: { status: "APPROVED", hours: input.hours, feedback: null },
-      }),
-      db.extensionProject.update({
+  const certificateBefore = project.certificate;
+  await db.$transaction(async (tx) => {
+    const certificate = await tx.certificate.update({
+      where: { id: certificateBefore.id },
+      data: approving
+        ? { status: "APPROVED", hours: input.hours, feedback: null }
+        : { status: "REJECTED", feedback: commentary },
+    });
+    if (approving) {
+      await tx.extensionProject.update({
         where: { id: project.id },
         data: { status: "COMPLETED" },
-      }),
-    ]);
-  } else {
-    await db.certificate.update({
-      where: { id: project.certificate.id },
-      data: { status: "REJECTED", feedback: commentary },
+      });
+    }
+    await audit(tx, {
+      action: "extension.certificate.review",
+      entityType: "ExtensionProject",
+      entityId: project.id,
+      changes: {
+        ...diffChanges(certificateBefore, certificate, { fields: ["status", "hours", "feedback"] }),
+        ...(approving ? diffChanges({ projectStatus: project.status }, { projectStatus: "COMPLETED" }) : {}),
+      },
+      metadata: { decision: input.decision, certificateId: certificateBefore.id, studentId: project.userId },
     });
-  }
+  });
 
   const updated = await db.extensionProject.findUniqueOrThrow({
     where: { id: project.id },
@@ -313,12 +374,12 @@ export async function reviewExtensionCertificate(
       itemLabel: `Extensão: ${updated.title}`,
       statusHeadline: approving
         ? "Certificado aprovado"
-        : "Certificado rejeitado",
+        : "Certificado recusado",
       message: approving
         ? `O certificado de "${updated.title}" foi aprovado com ${input.hours}h concedidas.`
-        : `O certificado de "${updated.title}" foi rejeitado. Motivo: ${updated.certificate?.feedback ?? "não informado"}.`,
-    });
-    await enqueueEmail({ to: updated.user.email, subject, html });
+        : `O certificado de "${updated.title}" foi recusado. Motivo: ${updated.certificate?.feedback ?? "não informado"}.`,
+    }, await getTemplateContent("studentStatus"));
+    await enqueueMail({ to: updated.user.email, subject, html });
   }
 
   if (approving) {

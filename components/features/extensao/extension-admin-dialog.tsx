@@ -1,5 +1,6 @@
 "use client";
 
+import { EntityHistory } from "@/components/features/auditoria/entity-history";
 import * as React from "react";
 import {
   reviewExtensionCertificateAction,
@@ -15,6 +16,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ds/button";
 import { FileViewer } from "@/components/shared/file-viewer/file-viewer";
+import { FileViewerDialog } from "@/components/shared/file-viewer/file-viewer-dialog";
 import { notify } from "@/components/ds/feedback/notification";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -100,7 +102,7 @@ function formatProjectStatus(status: AdminExtensionProjectPayload["status"]) {
     case "ACTIVE":
       return { label: "Ativo", variant: "active" as const };
     case "REJECTED":
-      return { label: "Rejeitado", variant: "denied" as const };
+      return { label: "Recusado", variant: "denied" as const };
     case "COMPLETED":
       return { label: "Concluído", variant: "secondary" as const };
   }
@@ -116,7 +118,7 @@ function InfoRow({
   value: React.ReactNode;
 }) {
   return (
-    <div className="flex items-start gap-2.5">
+    <div className="flex items-start gap-2">
       <Icon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
       <div className="grid gap-0.5 text-sm">
         <span className="text-xs font-medium text-muted-foreground">
@@ -140,6 +142,11 @@ export function ExtensionAdminDialog({
   onMutated,
   onStudentUpdate,
 }: ExtensionAdminDialogProps) {
+  // Arquivo aberto em tela cheia (no mobile o viewer embutido é pequeno).
+  const [expandedFile, setExpandedFile] = React.useState<{
+    url: string;
+    name?: string;
+  } | null>(null);
   const [openProjectId, setOpenProjectId] = React.useState<string | null>(
     null,
   );
@@ -172,15 +179,15 @@ export function ExtensionAdminDialog({
     if (reviewState.decision === null) {
       notify.warning(
         "Decisão obrigatória",
-        "Selecione Aprovar ou Negar antes de salvar.",
+        "Escolha aprovar ou recusar antes de salvar.",
       );
       return;
     }
     const commentary = reviewState.commentary.trim();
     if (reviewState.decision === "deny" && !commentary) {
       notify.warning(
-        "Justificativa obrigatória",
-        "Adicione uma justificativa quando a proposta for negada.",
+        "Motivo da recusa obrigatório",
+        "Explique ao aluno por que o projeto foi recusado.",
       );
       return;
     }
@@ -197,15 +204,14 @@ export function ExtensionAdminDialog({
       setReviewState(EMPTY_REVIEW_STATE);
       notify.success(
         reviewState.decision === "allow"
-          ? "Proposta aprovada"
-          : "Proposta rejeitada",
-        "A avaliação foi salva com sucesso.",
+          ? "Projeto aprovado"
+          : "Projeto recusado",
       );
       await onMutated?.();
     } catch (error) {
       notify.error(
-        "Falha ao salvar avaliação",
-        error instanceof Error ? error.message : "Não foi possível salvar.",
+        "Não foi possível salvar a avaliação",
+        error instanceof Error ? error.message : "Tente novamente em instantes.",
       );
     } finally {
       setIsSaving(false);
@@ -218,15 +224,15 @@ export function ExtensionAdminDialog({
     if (reviewState.decision === null) {
       notify.warning(
         "Decisão obrigatória",
-        "Selecione Aprovar ou Negar antes de salvar.",
+        "Escolha aprovar ou recusar antes de salvar.",
       );
       return;
     }
     const commentary = reviewState.commentary.trim();
     if (reviewState.decision === "deny" && !commentary) {
       notify.warning(
-        "Justificativa obrigatória",
-        "Adicione uma justificativa quando o certificado for negado.",
+        "Motivo da recusa obrigatório",
+        "Explique ao aluno por que o certificado foi recusado.",
       );
       return;
     }
@@ -256,14 +262,13 @@ export function ExtensionAdminDialog({
       notify.success(
         reviewState.decision === "allow"
           ? "Certificado aprovado"
-          : "Certificado rejeitado",
-        "A avaliação foi salva com sucesso.",
+          : "Certificado recusado",
       );
       await onMutated?.();
     } catch (error) {
       notify.error(
-        "Falha ao salvar avaliação",
-        error instanceof Error ? error.message : "Não foi possível salvar.",
+        "Não foi possível salvar a avaliação",
+        error instanceof Error ? error.message : "Tente novamente em instantes.",
       );
     } finally {
       setIsSaving(false);
@@ -272,16 +277,11 @@ export function ExtensionAdminDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
+      <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
-          <DialogTitle>
-            {student?.name ?? "Aluno"}{" "}
-            <span className="text-muted-foreground">
-              ({student?.email ?? "-"})
-            </span>
-          </DialogTitle>
+          <DialogTitle>{student?.name ?? "Aluno"}</DialogTitle>
           <DialogDescription>
-            Projetos de extensão cadastrados por este aluno.
+            {student?.email ?? "-"} · Projetos de extensão cadastrados
           </DialogDescription>
         </DialogHeader>
 
@@ -332,7 +332,7 @@ export function ExtensionAdminDialog({
                             />
                             <InfoRow
                               icon={Mail}
-                              label="Email do coordenador"
+                              label="E-mail do coordenador"
                               value={project.coordinatorEmail}
                             />
                             <InfoRow
@@ -346,7 +346,7 @@ export function ExtensionAdminDialog({
                             <>
                               <div className="grid gap-2">
                                 <span className="text-sm font-medium">
-                                  Decisão da proposta
+                                  Decisão sobre o projeto
                                 </span>
                                 <RadioGroup
                                   value={reviewState.decision ?? undefined}
@@ -368,7 +368,7 @@ export function ExtensionAdminDialog({
                                   </label>
                                   <label className="flex min-h-11 sm:min-h-9 items-center gap-2 rounded-md border px-3 py-2 text-sm">
                                     <RadioGroupItem value="deny" />
-                                    Negar
+                                    Recusar
                                   </label>
                                 </RadioGroup>
                               </div>
@@ -384,11 +384,11 @@ export function ExtensionAdminDialog({
                                 <div className="min-h-0">
                                   <div className="grid gap-2">
                                     <label className="text-sm font-medium">
-                                      Comentário (obrigatório se negar)
+                                      Motivo da recusa
                                     </label>
                                     <Textarea
                                       disabled={!isDenied}
-                                      placeholder="Explique o motivo da negação..."
+                                      placeholder="Explique ao aluno o motivo da recusa"
                                       value={reviewState.commentary}
                                       onChange={(event) =>
                                         setReviewState((prev) => ({
@@ -429,7 +429,7 @@ export function ExtensionAdminDialog({
                                   </label>
                                   <label className="flex min-h-11 sm:min-h-9 items-center gap-2 rounded-md border px-3 py-2 text-sm">
                                     <RadioGroupItem value="deny" />
-                                    Negar
+                                    Recusar
                                   </label>
                                 </RadioGroup>
                               </div>
@@ -466,11 +466,11 @@ export function ExtensionAdminDialog({
                                 <div className="min-h-0">
                                   <div className="grid gap-2">
                                     <label className="text-sm font-medium">
-                                      Comentário (obrigatório se negar)
+                                      Motivo da recusa
                                     </label>
                                     <Textarea
                                       disabled={!isDenied}
-                                      placeholder="Explique o motivo da negação..."
+                                      placeholder="Explique ao aluno o motivo da recusa"
                                       value={reviewState.commentary}
                                       onChange={(event) =>
                                         setReviewState((prev) => ({
@@ -489,7 +489,7 @@ export function ExtensionAdminDialog({
                           !needsCertificateDecision &&
                           project.status === "REJECTED" &&
                           project.feedback ? (
-                            <div className="flex items-start gap-2.5 text-sm text-muted-foreground">
+                            <div className="flex items-start gap-2 text-sm text-muted-foreground">
                               <MessageSquareWarning className="mt-0.5 h-4 w-4 shrink-0" />
                               <span>{project.feedback}</span>
                             </div>
@@ -499,10 +499,10 @@ export function ExtensionAdminDialog({
                           !needsCertificateDecision &&
                           project.certificate?.status === "REJECTED" &&
                           project.certificate.feedback ? (
-                            <div className="flex items-start gap-2.5 text-sm text-muted-foreground">
+                            <div className="flex items-start gap-2 text-sm text-muted-foreground">
                               <MessageSquareWarning className="mt-0.5 h-4 w-4 shrink-0" />
                               <span>
-                                Certificado rejeitado: {project.certificate.feedback}
+                                Certificado recusado: {project.certificate.feedback}
                               </span>
                             </div>
                           ) : null}
@@ -525,8 +525,11 @@ export function ExtensionAdminDialog({
                         {needsCertificateDecision ? (
                           <FileViewer
                             fileUrl={`/api/files/certificate/${project.certificate?.id}`}
-                            fileName={`Certificado - ${project.title}`}
+                            fileName={`Certificado: ${project.title}`}
                             className="h-80 lg:h-full"
+                            onExpand={() =>
+                              setExpandedFile({ url: `/api/files/certificate/${project.certificate?.id}`, name: `Certificado: ${project.title}` })
+                            }
                           />
                         ) : null}
                       </div>
@@ -548,7 +551,7 @@ export function ExtensionAdminDialog({
                             {isSaving ? (
                               <>
                                 <Spinner className="h-4 w-4" />
-                                Salvando...
+                                Salvando…
                               </>
                             ) : (
                               <>
@@ -559,6 +562,7 @@ export function ExtensionAdminDialog({
                           </Button>
                         </div>
                       ) : null}
+                      <EntityHistory entityType="ExtensionProject" entityId={project.id} />
                     </div>
                   </AccordionContent>
                 </AccordionItem>
@@ -566,6 +570,14 @@ export function ExtensionAdminDialog({
             })}
           </Accordion>
         )}
+        <FileViewerDialog
+          open={expandedFile !== null}
+          onOpenChange={(open) => {
+            if (!open) setExpandedFile(null);
+          }}
+          fileUrl={expandedFile?.url ?? ""}
+          fileName={expandedFile?.name}
+        />
       </DialogContent>
     </Dialog>
   );

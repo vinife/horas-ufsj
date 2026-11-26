@@ -11,7 +11,7 @@ import { parseFormDataOrThrow } from "@/lib/validators/parse";
 import { NextResponse } from "next/server";
 
 export async function POST(request: Request) {
-  return runRoute(async () => {
+  return runRoute("POST /api/student/internship/documents", async () => {
     const session = await requireStudent();
     const internship = await findInternshipForDocumentUpload(session.sub);
 

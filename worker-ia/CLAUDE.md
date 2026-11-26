@@ -21,7 +21,7 @@ Sempre rode como módulo (`python -m src.x`) a partir de `worker-ia/`: os import
 ```bash
 # dev: só Postgres/Redis em 127.0.0.1; Next e worker rodam na máquina
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis
-# produção: postgres, redis, migrate (prisma migrate deploy), web, worker
+# produção (veja ../README.md): caddy, postgres, redis, migrate, web, worker, mail-worker, backup
 docker compose up -d --build
 docker compose logs -f worker
 ```
@@ -42,7 +42,17 @@ Mudou o `schema.prisma` ou o enum? Ajuste o worker **no mesmo commit**.
    `RESPONSE_SCHEMA` (JSON estruturado). Fallback: modelo secundário → OCR + classificação.
 5. `src/rules.py` calcula as horas **em Python** (tabela do Anexo I, tetos por certificado
    e totais, horas já aprovadas do aluno) e converte o parecer em `aiDecision`.
-6. `Database.save_ai_result` grava; erros vão para `Database.mark_failed`.
+6. `Database.save_ai_result` grava; erros vão para `Database.mark_failed`. As duas
+   gravam, **na mesma transação**, um evento na trilha de auditoria (`AuditLog`,
+   `src/audit.py`): `certificate.ai_analysis.complete` / `.fail`, com `actorType=worker`,
+   `actorLabel=worker-ia` e só os campos de decisão em `changes` (nunca `aiFeedback`
+   nem `aiRaw`). `seq`, `prevHash`, `hash` e `occurredAt` são preenchidos pelo trigger
+   do banco — o worker não calcula hash. A tabela é só de inserção: não faça
+   `UPDATE`/`DELETE` nela.
+
+Heartbeat: `src/heartbeat.py` grava `worker-ia:heartbeat` no Redis (expira em 30 s, lido
+em Configurações → Status) e toca `/tmp/alive` a cada 10 s (healthcheck do Docker).
+Logs: uma linha JSON por evento (`src/logging_setup.py`, com `jobId` durante o job).
 
 ## Contrato com o banco (schema do Prisma em `../prisma/schema.prisma`)
 
@@ -56,6 +66,9 @@ Mudou o `schema.prisma` ou o enum? Ajuste o worker **no mesmo commit**.
 | `aiFeedback` | **text**? | motivos em texto `- ...` por linha (vira justificativa ao aluno se rejeitar). Nunca lista/dict |
 | `aiRaw` | jsonb? | resultado completo do modelo + `suggested_hours`, `hour_notes`, `model_used` |
 
+Em produção o worker conecta como `horas_app` (papel sem DDL; em `AuditLog` só
+`SELECT`/`INSERT`). Também grava em `AuditLog` (veja o passo 6 do fluxo).
+
 O worker **não** escreve `status`, `hours`, `title` nem `complementarHourType` — são do admin.
 
 ## Regras de negócio (fonte: PDFs das INs 01/2024, 03/2024 e 04/2025 do CCOMP)
@@ -66,10 +79,16 @@ O worker **não** escreve `status`, `hours`, `title` nem `complementarHourType` 
 - IN 04/2025 — Estágio: conta como complementar `ESTAGIO_NAO_OBRIGATORIO_TRAINEE`.
 
 Onde cada coisa vive:
-- **Tabela do Anexo I** (códigos, horas por unidade, tetos): `src/rules.py` `HOUR_RULES`.
-  Códigos e tetos totais **precisam** bater com o enum `ComplementarHourType` e com
-  `../lib/constants/complementar-hour-types.ts` — `tests/test_rules.py`
-  verifica isso. Mudou um lado, mude o outro.
+- **Tabela do Anexo I** (códigos, horas por unidade, tetos): `src/rules.py` `HOUR_RULES`
+  guarda os valores **padrão**. Códigos e padrões **precisam** bater com o enum
+  `ComplementarHourType` e com `../lib/constants/complementar-hour-types.ts`
+  (`COMPLEMENTAR_HOUR_TYPE_CAPS` e `COMPLEMENTAR_HOUR_TYPE_COUNTING`) —
+  `tests/test_rules.py` verifica isso. Mudou um lado, mude o outro.
+- **Valores em vigor**: o admin pode alterar limites, horas por unidade e máximo por
+  certificado em Configurações → Horas (tabela `SystemSetting`, chave `hours`). A cada
+  job, `Database.get_hour_settings()` lê esse JSON e `merge_hour_rules()` aplica sobre
+  os padrões. Isso vale tanto para o cálculo quanto para a tabela enviada ao Gemini.
+  Campo inválido mantém o padrão; erro na leitura usa só os padrões.
 - **Regras textuais / instruções ao modelo**: `regras_instituicao.txt`.
 - O modelo só **extrai** (`hours_on_document`, `units`, tipo); a aritmética de tetos é
   sempre em Python. Não mova essa lógica para o prompt.

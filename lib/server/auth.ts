@@ -4,6 +4,7 @@ import {
   toAdminPermissions,
   type AdminPermissions,
 } from "@/lib/auth/permissions";
+import { setContextActor } from "@/lib/audit/context";
 import { db } from "@/lib/db";
 import { getSession, type SessionPayload } from "@/lib/session";
 import { cookies } from "next/headers";
@@ -35,6 +36,8 @@ export const getCurrentSession = cache(
 export async function requireSession(): Promise<SessionPayload> {
   const session = await getCurrentSession();
   if (!session) throw unauthorized();
+  // Quem está agindo, para a auditoria e os logs desta requisição.
+  setContextActor({ type: "user", id: session.sub, label: session.name ?? session.email ?? session.sub });
   return session;
 }
 
@@ -55,6 +58,7 @@ const getApprovedAdmin = cache(async (userId: string) => {
       canManageExtensao: true,
       canManageEstagio: true,
       canManageUsers: true,
+      canViewAuditLog: true,
     },
   });
 

@@ -21,7 +21,7 @@ import { parseOrThrow } from "@/lib/validators/parse";
 export async function getStudentExtensionsAction(): Promise<
   ActionResult<{ projects: ExtensionProjectPayload[]; limit: number }>
 > {
-  return runAction(async () => {
+  return runAction("getStudentExtensionsAction", async () => {
     const session = await requireStudent();
     return listStudentExtensions(session.sub);
   });
@@ -30,7 +30,7 @@ export async function getStudentExtensionsAction(): Promise<
 export async function createExtensionProjectAction(
   input: ExtensionProjectFormInput,
 ): Promise<ActionResult<ExtensionProjectPayload>> {
-  return runAction(async () => {
+  return runAction("createExtensionProjectAction", async () => {
     const session = await requireStudent();
     const body = parseOrThrow(extensionProjectFormSchema, input);
     return createExtensionProject(session, body);
@@ -41,7 +41,7 @@ export async function resubmitExtensionProjectAction(
   projectId: string,
   input: ExtensionProjectFormInput,
 ): Promise<ActionResult<ExtensionProjectPayload>> {
-  return runAction(async () => {
+  return runAction("resubmitExtensionProjectAction", async () => {
     const session = await requireStudent();
     const id = parseOrThrow(idSchema, projectId, "Parâmetros de rota inválidos.");
     const body = parseOrThrow(extensionProjectFormSchema, input);

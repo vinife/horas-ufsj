@@ -4,6 +4,7 @@ import * as React from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { parseAsString, useQueryState } from "nuqs"
 import { Header } from "@/components/layout/header/header"
+import { PageContainer } from "@/components/layout/page"
 import { UploadCard } from "@/components/features/complementar/upload-card"
 import { ExtensionCard } from "@/components/features/extensao/extension-card"
 import { InternshipCard } from "@/components/features/estagio/internship-card"
@@ -19,13 +20,14 @@ import type {
 } from "@/lib/schemas/student-notification.schema"
 
 const TABS = [
-  { id: "Complementar", label: "Complementar", notificationKey: "complementar" },
-  { id: "Extensão", label: "Extensão", notificationKey: "extensao" },
-  { id: "Estágio", label: "Estágio", notificationKey: "estagio" },
+  { id: "Complementar", label: "Complementar", shortLabel: "Co", notificationKey: "complementar" },
+  { id: "Extensão", label: "Extensão", shortLabel: "Ex", notificationKey: "extensao" },
+  { id: "Estágio", label: "Estágio", shortLabel: "Es", notificationKey: "estagio" },
   // { id: "profile", label: "Perfil" },
 ] as const satisfies readonly {
   id: string
   label: string
+  shortLabel: string
   notificationKey: StudentNotificationTab
 }[]
 
@@ -97,7 +99,7 @@ export default function StudentDashboardLayout() {
   }, [tabParam, setTabParam])
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-dvh flex flex-col">
       <Header
         tabs={tabsWithNotifications}
         activeTabId={activeTabId}
@@ -110,22 +112,16 @@ export default function StudentDashboardLayout() {
         }}
       />
 
-      <main className="flex-1 p-4">
-        {activeTabId === "Complementar" && (
-          <UploadCard title="Atividades Complementares" />
-        )}
+      <main className="flex-1">
+        <PageContainer key={activeTabId}>
+          {activeTabId === "Complementar" && (
+            <UploadCard title="Atividades complementares" />
+          )}
 
-        {activeTabId === "Extensão" && <ExtensionCard title="Extensão" />}
+          {activeTabId === "Extensão" && <ExtensionCard title="Extensão" />}
 
-        {activeTabId === "Estágio" && (
-          <InternshipCard title="Estágio" />
-        )}
-
-        {/* {activeTabId === "profile" && (
-          <div className="rounded-lg border border-border bg-card p-6 text-sm text-muted-foreground">
-            Perfil do aluno (adicione os campos do perfil aqui).
-          </div>
-        )} */}
+          {activeTabId === "Estágio" && <InternshipCard title="Estágio" />}
+        </PageContainer>
       </main>
     </div>
   )

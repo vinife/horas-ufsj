@@ -10,6 +10,8 @@
  *    marcador rounded-sm (badge) · painel interno rounded-lg ·
  *    seção rounded-xl (card, tabela, menu) · diálogo rounded-2xl ·
  *    rounded-full só para avatar, botão de ícone, contador e progresso.
+ *    Grupo (lista de abas, filtro segmentado): p-1 em volta de itens
+ *    rounded-md, com rounded-group (= md + 4px), respiro igual nos 4 lados.
  * 3. Bordas sempre 1px com `border-border` (inputs: `border-input`).
  *    Única exceção: área de soltar arquivo (border-2 dashed).
  * 4. Alturas: h-8 (sm) · h-9 (padrão) · h-10 (lg) · badge h-5.5.
@@ -17,6 +19,22 @@
  *    só para estado, de preferência tingido: bg-status-x/15 +
  *    text-status-x-text + border-status-x/30.
  * 6. Contraste: texto >= 4.5:1 (principal >= 7:1), bordas/ícones >= 3:1.
+ * 7. Tipografia (só regular, font-medium e font-semibold; nunca bold):
+ *    h1 página  text-xl sm:text-2xl font-semibold tracking-tight (PageHeader)
+ *    h2 seção   text-base font-semibold (Card.Title, DialogTitle)
+ *    h3 grupo   text-sm font-medium
+ *    corpo      text-sm · meta text-xs text-muted-foreground
+ *    sobretítulo text-xs font-medium uppercase tracking-wide (cabeçalho de tabela)
+ *    Sem tamanhos arbitrários (text-[11px]…), exceto o contador de
+ *    notificação (10px). Números com tabular-nums.
+ * 8. Espaçamento (múltiplos de 4px), sempre com gap no pai, sem margem
+ *    negativa: ícone↔texto gap-1.5/2 · itens de um grupo gap-2/3 ·
+ *    grupos numa seção gap-4 · entre cards/seções e header↔cards gap-6 ·
+ *    card p-4 sm:p-6 (uma vez só) · página px-4 py-6 sm:px-6 lg:px-8.
+ * 9. Movimento: 150–300ms com --ease-out-soft (entrada desacelera, saída
+ *    mais curta); só em mudança de estado (nada em loop nem em refetch
+ *    silencioso — exceto indicador de carregamento, ex.: animate-shimmer); sempre desligado com prefers-reduced-motion. Cascata de
+ *    entrada com a utility `stagger-children` (globals.css).
  */
 
 :root {
@@ -42,6 +60,10 @@
 
   --accent: oklch(0.94 0.015 25);
   --accent-foreground: oklch(0.2 0.02 25);
+
+  /* Cores institucionais exatas dos logos (tema claro). */
+  --brand-ccomp: #c1383d;
+  --brand-ufsj: #b8322f;
 
   --destructive: oklch(0.52 0.19 25);
   --destructive-foreground: oklch(0.98 0.01 25);
@@ -112,8 +134,14 @@
   --accent: oklch(0.3 0.015 25);
   --accent-foreground: oklch(0.95 0.01 25);
 
-  --destructive: oklch(0.6 0.19 25);
-  --destructive-foreground: oklch(0.98 0.01 25);
+  /* Claro o bastante para servir de texto sobre card/popover; por isso o
+     texto sobre o preenchimento sólido é escuro (como no primário). */
+  /* Logos em negativo sobre o fundo escuro. */
+  --brand-ccomp: var(--foreground);
+  --brand-ufsj: var(--foreground);
+
+  --destructive: oklch(0.68 0.17 25);
+  --destructive-foreground: oklch(0.18 0.03 25);
 
   --border: oklch(1 0 0 / 12%);
   --input: oklch(1 0 0 / 18%);

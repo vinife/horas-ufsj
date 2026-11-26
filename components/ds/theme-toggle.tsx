@@ -1,16 +1,40 @@
 "use client";
 
+import * as React from "react";
 import { MoonIcon, SunIcon } from "lucide-react";
 import { useTheme } from "next-themes";
 import { Button } from "@/components/ds/button";
 import { cn } from "@/lib/utils";
 
-/** Ícones sol/lua sobrepostos; a classe `dark` do <html> decide qual aparece. */
+/**
+ * Ícone de sol (claro) ou lua (escuro), que gira ao trocar de tema.
+ *
+ * Usa `animation` e não `transition`: o `disableTransitionOnChange` do
+ * next-themes desliga todas as transições durante a troca de tema, o que
+ * anulava a rotação. Até montar (sem tema resolvido no SSR) os dois ícones
+ * ficam sobrepostos e a classe `dark` decide qual aparece, sem flash.
+ */
 export function ThemeIcon({ className }: { className?: string }) {
+  const { resolvedTheme } = useTheme();
+  const [mounted, setMounted] = React.useState(false);
+  React.useEffect(() => setMounted(true), []);
+
+  if (!mounted || !resolvedTheme) {
+    return (
+      <span className={cn("relative inline-flex size-4", className)} aria-hidden>
+        <SunIcon className="absolute size-full dark:hidden" />
+        <MoonIcon className="absolute hidden size-full dark:block" />
+      </span>
+    );
+  }
+
+  const Icon = resolvedTheme === "dark" ? MoonIcon : SunIcon;
   return (
     <span className={cn("relative inline-flex size-4", className)} aria-hidden>
-      <SunIcon className="absolute size-full scale-100 rotate-0 transition-transform dark:scale-0 dark:-rotate-90" />
-      <MoonIcon className="absolute size-full scale-0 rotate-90 transition-transform dark:scale-100 dark:rotate-0" />
+      <Icon
+        key={resolvedTheme}
+        className="animate-in fade-in spin-in-90 zoom-in-50 absolute size-full duration-300 ease-out-soft motion-reduce:animate-none"
+      />
     </span>
   );
 }
@@ -28,10 +52,14 @@ export function ThemeToggle({ className }: { className?: string }) {
     <Button
       intent="secondary"
       size="icon"
-      className={cn("size-9 min-w-0 shrink-0 rounded-full p-0", className)}
+      className={cn(
+        // Sem fundo, como o botão de menu (⋯); fundo leve só no hover.
+        "size-9 min-w-0 shrink-0 rounded-full bg-transparent p-0 text-muted-foreground hover:bg-muted hover:text-foreground",
+        className,
+      )}
       onClick={toggleTheme}
-      aria-label="Alternar tema claro/escuro"
-      title="Alternar tema claro/escuro"
+      aria-label="Alternar tema"
+      title="Alternar tema"
     >
       <ThemeIcon className="size-[18px]" />
     </Button>

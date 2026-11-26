@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { Button } from "@/components/ds/button";
 import { NotificationBadge } from "@/components/ds/badges/notification-badge";
 import {
@@ -23,13 +24,15 @@ import {
 } from "@/components/providers/auth-provider";
 import { cn } from "@/lib/utils";
 import { useHeaderResponsiveStage } from "@/components/layout/header/use-header-responsive-stage";
-import { LogOutIcon, MoreHorizontalIcon } from "lucide-react";
-import Image from "next/image";
+import { HistoryIcon, LogOutIcon, MoreHorizontalIcon } from "lucide-react";
+import { CcompLogo } from "@/components/ds/logos";
 import styles from "./header.module.css";
 
 type HeaderTab = {
   id: string;
   label: string;
+  /** Abreviação nas abas compactas (ex.: "Ex"). Padrão: 2 primeiras letras. */
+  shortLabel?: string;
   notificationCount?: number;
   disabled?: boolean;
 };
@@ -76,49 +79,41 @@ function HeaderTabsList({
       <TabsList
         ref={listRef}
         className={cn(
-          "items-center gap-1 justify-center px-1.5",
-          !compact && styles.tabsFull,
-          tight && "gap-0.5 px-1",
+          styles.list,
+          // Respiro igual nos quatro lados (p-1 do TabsList); a altura vem dos
+          // gatilhos (40px) e não do h-10 padrão.
+          "h-auto items-center justify-center gap-1",
+          compact ? tight && styles.tight : styles.full,
+          tight && "gap-0.5",
         )}
       >
         {tabs.map((tab) => {
           const isActive = tab.id === selectedTab;
+          const shortLabel = tab.shortLabel ?? tab.label.slice(0, 2);
           return (
             <TabsTrigger
               key={tab.id}
               value={tab.id}
               disabled={tab.disabled}
-              className={cn(
-                styles.trigger,
-                isActive ? styles.triggerActive : styles.triggerInactive,
-                // `!` vence os seletores `:not(#x)` do CSS module.
-                tight &&
-                  (isActive
-                    ? "px-3! text-[13px] max-[359px]:px-2! max-[359px]:text-xs"
-                    : "w-9! max-[359px]:w-8!"),
-              )}
+              aria-label={tab.label}
+              title={compact && !isActive ? tab.label : undefined}
+              className={styles.trigger}
             >
+              {compact ? (
+                <span
+                  aria-hidden
+                  className={cn(styles.morph, !isActive && styles.morphOpen)}
+                >
+                  <span>{shortLabel}</span>
+                </span>
+              ) : null}
               <span
                 className={cn(
-                  styles.avatar,
-                  isActive ? styles.avatarActive : styles.avatarInactive,
-                  // Na aba ativa o avatar colapsa para largura 0, mas a borda
-                  // (2px) e o gap do flex (0.5rem) ainda empurravam o rótulo
-                  // para a direita. `!` vence o CSS module (fora de @layer).
-                  isActive && "border-0! -me-2!",
-                )}
-                aria-hidden
-              >
-                {tab.label[0]}
-              </span>
-
-              <span
-                className={cn(
-                  styles.label,
-                  isActive ? styles.labelActive : styles.labelInactive,
+                  styles.morph,
+                  (!compact || isActive) && styles.morphOpen,
                 )}
               >
-                {tab.label}
+                <span>{tab.label}</span>
               </span>
               <NotificationBadge
                 count={tab.notificationCount ?? 0}
@@ -126,7 +121,7 @@ function HeaderTabsList({
                   tight
                     ? "pointer-events-none absolute top-0 right-0 origin-top-right scale-75"
                     : cn(
-                        "self-center",
+                        "ms-2 self-center",
                         !isActive &&
                           (compact ? "hidden" : "hidden md:inline-flex"),
                       ),
@@ -137,6 +132,23 @@ function HeaderTabsList({
         })}
       </TabsList>
     </Tabs>
+  );
+}
+
+/** Atalho para a trilha de auditoria (só com a permissão canViewAuditLog). */
+function AuditLink({ hidden }: { hidden?: boolean }) {
+  const { user } = useAuth();
+  if (!user?.permissions?.canViewAuditLog) return null;
+  return (
+    <Button
+      asChild
+      intent="secondary"
+      className="size-9 min-w-0 rounded-full p-0 bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground"
+    >
+      <Link href="/admin/auditoria" aria-label="Auditoria" title="Auditoria" tabIndex={hidden ? -1 : undefined}>
+        <HistoryIcon className="size-4" />
+      </Link>
+    </Button>
   );
 }
 
@@ -169,6 +181,7 @@ function HeaderRightFull({
           {authUser?.name ?? authUser?.email}
         </span>
       )}
+      <AuditLink hidden={hidden} />
       <ThemeToggle />
 
       <Button intent="secondary" className="min-w-24 gap-2" onClick={onLogout}>
@@ -199,6 +212,7 @@ function HeaderRightNoName({
         hidden && "invisible absolute left-0 top-0 pointer-events-none",
       )}
     >
+      <AuditLink hidden={hidden} />
       <ThemeToggle />
 
       <Button intent="secondary" className="min-w-24 gap-2" onClick={onLogout}>
@@ -225,7 +239,7 @@ function HeaderRightMobileTrigger({
       tabIndex={hidden ? -1 : undefined}
       aria-hidden={hidden || undefined}
       className={cn(
-        "size-10 min-w-0 justify-self-end rounded-full p-0",
+        "size-10 min-w-0 justify-self-end rounded-full p-0 bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground",
         hidden && "invisible absolute left-0 top-0 pointer-events-none",
       )}
       aria-label="Abrir menu"
@@ -277,8 +291,11 @@ export function Header({
         "min-h-16 gap-4 px-4 py-3",
         // Mobile: colunas laterais só com a largura do conteúdo (logo e
         // menu), abas com o restante — tudo numa linha só.
+        // Mobile: laterais iguais quando sobra espaço, para as abas ficarem no
+        // centro exato da tela; sem espaço, cada lateral encolhe só até o
+        // próprio conteúdo e as abas cedem. Margem de 16px = a do conteúdo.
         stage === "mobile" &&
-          "grid-cols-[auto_minmax(0,1fr)_auto] gap-2 px-3 max-[359px]:gap-1.5 max-[359px]:px-2",
+          "grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] gap-3 px-4 max-[359px]:gap-2",
         className,
       )}
     >
@@ -286,13 +303,7 @@ export function Header({
         ref={logoRef}
         className="col-start-1 row-start-1 flex min-w-0 items-center gap-3 justify-self-start"
       >
-        <Image
-          src="/Ccomp.png"
-          alt="Logo"
-          width={32}
-          height={32}
-          className="size-8 object-cover max-[359px]:size-7"
-        />
+        <CcompLogo className="size-8 shrink-0 max-[359px]:size-7" />
       </div>
 
       <div
@@ -329,7 +340,7 @@ export function Header({
           <DropdownMenuTrigger asChild>
             <Button
               intent="secondary"
-              className="col-start-3 row-start-1 size-10 min-w-0 justify-self-end rounded-full p-0"
+              className="col-start-3 row-start-1 -me-2.5 size-10 min-w-0 justify-self-end rounded-full p-0 bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground"
               aria-label="Abrir menu"
             >
               <MoreHorizontalIcon className="size-5" />
@@ -350,6 +361,15 @@ export function Header({
                 </div>
                 <DropdownMenuSeparator />
               </>
+            ) : null}
+
+            {authUser?.permissions?.canViewAuditLog ? (
+              <DropdownMenuItem asChild>
+                <Link href="/admin/auditoria">
+                  <HistoryIcon />
+                  Auditoria
+                </Link>
+              </DropdownMenuItem>
             ) : null}
 
             <DropdownMenuItem

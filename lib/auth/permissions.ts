@@ -3,6 +3,7 @@ export type AdminPermissions = {
   canManageExtensao: boolean;
   canManageEstagio: boolean;
   canManageUsers: boolean;
+  canViewAuditLog: boolean;
 };
 
 export const EMPTY_ADMIN_PERMISSIONS: AdminPermissions = {
@@ -10,6 +11,7 @@ export const EMPTY_ADMIN_PERMISSIONS: AdminPermissions = {
   canManageExtensao: false,
   canManageEstagio: false,
   canManageUsers: false,
+  canViewAuditLog: false,
 };
 
 export function hasAnyAdminPermission(permissions: AdminPermissions) {
@@ -17,7 +19,8 @@ export function hasAnyAdminPermission(permissions: AdminPermissions) {
     permissions.canManageComplementar ||
     permissions.canManageExtensao ||
     permissions.canManageEstagio ||
-    permissions.canManageUsers
+    permissions.canManageUsers ||
+    permissions.canViewAuditLog
   );
 }
 
@@ -26,11 +29,13 @@ export function toAdminPermissions(input: {
   canManageExtensao?: unknown;
   canManageEstagio?: unknown;
   canManageUsers?: unknown;
+  canViewAuditLog?: unknown;
 }): AdminPermissions {
   return {
     canManageComplementar: Boolean(input.canManageComplementar),
     canManageExtensao: Boolean(input.canManageExtensao),
     canManageEstagio: Boolean(input.canManageEstagio),
     canManageUsers: Boolean(input.canManageUsers),
+    canViewAuditLog: Boolean(input.canViewAuditLog),
   };
 }

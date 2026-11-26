@@ -1,5 +1,6 @@
 "use client";
 
+import { EntityHistory } from "@/components/features/auditoria/entity-history";
 import * as React from "react";
 import {
   Ban,
@@ -18,6 +19,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ds/button";
 import { FileViewer } from "@/components/shared/file-viewer/file-viewer";
+import { FileViewerDialog } from "@/components/shared/file-viewer/file-viewer-dialog";
 import { notify } from "@/components/ds/feedback/notification";
 import { UploadInput } from "@/components/shared/upload-input";
 import type {
@@ -138,7 +140,7 @@ function formatEntryStatus(status: "PENDING" | "APPROVED" | "REJECTED") {
     case "APPROVED":
       return { label: "Aprovado", variant: "approved" as const };
     case "REJECTED":
-      return { label: "Rejeitado", variant: "denied" as const };
+      return { label: "Recusado", variant: "denied" as const };
     default:
       return { label: "Pendente", variant: "pending" as const };
   }
@@ -154,7 +156,7 @@ function InfoRow({
   value: React.ReactNode;
 }) {
   return (
-    <div className="flex items-start gap-2.5">
+    <div className="flex items-start gap-2">
       <Icon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
       <div className="grid gap-0.5 text-sm">
         <span className="text-xs font-medium text-muted-foreground">
@@ -182,7 +184,7 @@ function getSubmissionTriggerLabel(submission: InternshipSubmissionPayload) {
   }
   const date = formatDate(submission.createdAt);
   if (submission.status === "REJECTED") {
-    return `${kindLabel} rejeitado (${date})`;
+    return `${kindLabel} recusado (${date})`;
   }
   return `${kindLabel} enviado (${date})`;
 }
@@ -264,9 +266,9 @@ function SubmissionFileHistory({
 
 const DOCUMENT_KIND_LABELS: Record<InternshipDocumentPayload["kind"], string> = {
   PARTIAL_REPORT: "Relatório parcial",
-  COMPLETION_TERM: "Termo de Realização do Estágio",
+  COMPLETION_TERM: "Termo de realização do estágio",
   FINAL_REPORT: "Relatório final",
-  TERMINATION_TERM: "Termo de Rescisão",
+  TERMINATION_TERM: "Termo de rescisão",
 };
 
 function getDocumentTriggerLabel(document: InternshipDocumentPayload) {
@@ -277,7 +279,7 @@ function getDocumentTriggerLabel(document: InternshipDocumentPayload) {
     return `${kindLabel} aprovado (${date})`;
   }
   if (document.status === "REJECTED") {
-    return `${kindLabel} rejeitado (${date})`;
+    return `${kindLabel} recusado (${date})`;
   }
   return `${kindLabel} enviado (${date})`;
 }
@@ -291,6 +293,11 @@ export function InternshipAdminDialog({
   onFinalize,
   onSetHours,
 }: InternshipAdminDialogProps) {
+  // Arquivo aberto em tela cheia (no mobile o viewer embutido é pequeno).
+  const [expandedFile, setExpandedFile] = React.useState<{
+    url: string;
+    name?: string;
+  } | null>(null);
   const [openEntryId, setOpenEntryId] = React.useState<string | null>(null);
   const [renderedEntryId, setRenderedEntryId] = React.useState<string | null>(
     null,
@@ -465,7 +472,7 @@ export function InternshipAdminDialog({
     if (reviewState.decision === null) {
       notify.warning(
         "Decisão obrigatória",
-        "Selecione Aprovar ou Negar antes de salvar.",
+        "Escolha aprovar ou recusar antes de salvar.",
       );
       return;
     }
@@ -474,8 +481,8 @@ export function InternshipAdminDialog({
 
     if (reviewState.decision === "deny" && !commentary) {
       notify.warning(
-        "Justificativa obrigatória",
-        "Adicione uma justificativa quando o item for negado.",
+        "Motivo da recusa obrigatório",
+        "Explique ao aluno o motivo da recusa.",
       );
       return;
     }
@@ -496,18 +503,22 @@ export function InternshipAdminDialog({
         });
       }
       setReviewState(EMPTY_REVIEW_STATE);
+      const itemLabel =
+        entry.type === "document"
+          ? DOCUMENT_KIND_LABELS[entry.data.kind]
+          : entry.data.kind === "EXTENSION"
+            ? "Termo aditivo"
+            : "Termo de compromisso";
       notify.success(
-        reviewState.decision === "allow" ? "Item aprovado" : "Item rejeitado",
+        `${itemLabel} ${reviewState.decision === "allow" ? "aprovado" : "recusado"}`,
         entry.type === "submission" && reviewState.decision === "allow"
           ? "O termo assinado foi enviado ao aluno e o estágio está ativo."
-          : "A avaliação foi salva com sucesso.",
+          : undefined,
       );
     } catch (error) {
       notify.error(
-        "Falha ao salvar avaliação",
-        error instanceof Error
-          ? error.message
-          : "Não foi possível salvar a avaliação.",
+        "Não foi possível salvar a avaliação",
+        error instanceof Error ? error.message : "Tente novamente em instantes.",
       );
     } finally {
       setIsSavingReview(false);
@@ -517,8 +528,8 @@ export function InternshipAdminDialog({
   const handleFinalize = async (status: "COMPLETED" | "TERMINATED") => {
     const confirmMessage =
       status === "COMPLETED"
-        ? "Confirma marcar este estágio como concluído?"
-        : "Confirma encerrar este estágio?";
+        ? "Marcar este estágio como concluído?"
+        : "Encerrar este estágio antes do término?";
 
     if (!window.confirm(confirmMessage)) return;
 
@@ -527,14 +538,11 @@ export function InternshipAdminDialog({
       await onFinalize?.({ status });
       notify.success(
         status === "COMPLETED" ? "Estágio concluído" : "Estágio encerrado",
-        "O status do estágio foi atualizado com sucesso.",
       );
     } catch (error) {
       notify.error(
-        "Falha ao atualizar estágio",
-        error instanceof Error
-          ? error.message
-          : "Não foi possível atualizar o status do estágio.",
+        "Não foi possível atualizar o estágio",
+        error instanceof Error ? error.message : "Tente novamente em instantes.",
       );
     } finally {
       setIsFinalizing(false);
@@ -555,15 +563,12 @@ export function InternshipAdminDialog({
     try {
       await onSetHours?.({ hours });
       notify.success(
-        "Horas salvas",
-        "As horas complementares do estágio foram atualizadas.",
+        "Horas do estágio salvas",
       );
     } catch (error) {
       notify.error(
-        "Falha ao salvar horas",
-        error instanceof Error
-          ? error.message
-          : "Não foi possível salvar as horas.",
+        "Não foi possível salvar as horas",
+        error instanceof Error ? error.message : "Tente novamente em instantes.",
       );
     } finally {
       setIsSavingHours(false);
@@ -587,16 +592,12 @@ export function InternshipAdminDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
+      <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-3xl">
         <div ref={dialogBodyRef} className="relative grid gap-4">
           <DialogHeader>
-            <DialogTitle>
-              {internship?.name ?? "Aluno"}{" "}
-              <span className="text-muted-foreground">
-                ({internship?.email ?? "-"})
-              </span>
-            </DialogTitle>
+            <DialogTitle>{internship?.name ?? "Aluno"}</DialogTitle>
             <DialogDescription>
+              {internship?.email ?? "-"} ·{" "}
               {internship?.company
                 ? `Estágio na empresa ${internship.company}`
                 : "Termo aguardando preenchimento e assinatura da coordenação"}
@@ -660,7 +661,7 @@ export function InternshipAdminDialog({
                   {isSavingHours ? (
                     <>
                       <Spinner className="h-4 w-4" />
-                      Salvando...
+                      Salvando…
                     </>
                   ) : (
                     <>
@@ -703,7 +704,7 @@ export function InternshipAdminDialog({
 
           {!internship || entries.length === 0 ? (
             <div className="rounded-lg border p-4 text-sm text-muted-foreground">
-              Nenhuma submissão registrada.
+              Nenhum envio registrado.
             </div>
           ) : (
             <Accordion
@@ -757,7 +758,7 @@ export function InternshipAdminDialog({
                                     <div className="grid gap-3 rounded-lg border bg-muted/30 p-3">
                                       <InfoRow
                                         icon={CalendarCheck}
-                                        label="Período aprovado atual"
+                                        label="Período vigente"
                                         value={`${internship.company ?? "-"} · ${formatDate(internship.start)}–${formatDate(internship.end)}`}
                                       />
                                     </div>
@@ -782,7 +783,7 @@ export function InternshipAdminDialog({
                                       </label>
                                       <label className="flex min-h-11 sm:min-h-9 items-center gap-2 rounded-md border px-3 py-2 text-sm">
                                         <RadioGroupItem value="deny" />
-                                        Negar
+                                        Recusar
                                       </label>
                                     </RadioGroup>
                                   </div>
@@ -909,11 +910,11 @@ export function InternshipAdminDialog({
                                     <div className="min-h-0">
                                       <div className="grid gap-2">
                                         <label className="text-sm font-medium">
-                                          Comentário (obrigatório se negar)
+                                          Motivo da recusa
                                         </label>
                                         <Textarea
                                           disabled={!isDenied}
-                                          placeholder="Explique o motivo da negação..."
+                                          placeholder="Explique ao aluno o motivo da recusa"
                                           value={reviewState.commentary}
                                           onChange={(event) =>
                                             updateReviewField(
@@ -992,7 +993,7 @@ export function InternshipAdminDialog({
                                   </label>
                                   <label className="flex min-h-11 sm:min-h-9 items-center gap-2 rounded-md border px-3 py-2 text-sm">
                                     <RadioGroupItem value="deny" />
-                                    Negar
+                                    Recusar
                                   </label>
                                 </RadioGroup>
                               </div>
@@ -1008,11 +1009,11 @@ export function InternshipAdminDialog({
                                 <div className="min-h-0">
                                   <div className="grid gap-2">
                                     <label className="text-sm font-medium">
-                                      Comentário (obrigatório se negar)
+                                      Motivo da recusa
                                     </label>
                                     <Textarea
                                       disabled={!isDenied}
-                                      placeholder="Explique o motivo da negação..."
+                                      placeholder="Explique ao aluno o motivo da recusa"
                                       value={reviewState.commentary}
                                       onChange={(event) =>
                                         setReviewState((prev) => ({
@@ -1027,7 +1028,7 @@ export function InternshipAdminDialog({
                             </>
                           ) : entry.data.status === "REJECTED" &&
                             entry.data.feedback ? (
-                            <div className="flex items-start gap-2.5 text-sm text-muted-foreground">
+                            <div className="flex items-start gap-2 text-sm text-muted-foreground">
                               <MessageSquareWarning className="mt-0.5 h-4 w-4 shrink-0" />
                               <span>{entry.data.feedback}</span>
                             </div>
@@ -1039,6 +1040,9 @@ export function InternshipAdminDialog({
                             fileUrl={fileUrl}
                             fileName={fileName}
                             className="h-80 lg:h-full"
+                            onExpand={() =>
+                              setExpandedFile({ url: fileUrl, name: fileName })
+                            }
                           />
                         ) : null}
                       </div>
@@ -1058,7 +1062,7 @@ export function InternshipAdminDialog({
                             {isSavingReview ? (
                               <>
                                 <Spinner className="h-4 w-4" />
-                                Salvando...
+                                Salvando…
                               </>
                             ) : (
                               <>
@@ -1076,7 +1080,16 @@ export function InternshipAdminDialog({
               })}
             </Accordion>
           )}
+          {internship ? <EntityHistory entityType="Internship" entityId={internship.id} /> : null}
         </div>
+        <FileViewerDialog
+          open={expandedFile !== null}
+          onOpenChange={(open) => {
+            if (!open) setExpandedFile(null);
+          }}
+          fileUrl={expandedFile?.url ?? ""}
+          fileName={expandedFile?.name}
+        />
       </DialogContent>
     </Dialog>
   );

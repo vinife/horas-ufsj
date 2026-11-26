@@ -2,10 +2,11 @@
 
 import * as React from "react";
 import { notify } from "@/components/ds/feedback/notification";
-import { useSearchParams } from "next/navigation";
+import { unstable_rethrow, useSearchParams } from "next/navigation";
 import { Card } from "@/components/ds/card";
 import { Button } from "@/components/ds/button";
-import Image from "next/image";
+import { CcompLogo, UfsjLogo } from "@/components/ds/logos";
+import { demoSignInAction } from "@/app/actions/auth";
 
 function GoogleIcon() {
   return (
@@ -34,7 +35,9 @@ function GoogleIcon() {
   );
 }
 
-export default function LoginPage() {
+type DemoKind = "student" | "admin";
+
+export default function LoginPage({ demoLogin = false }: { demoLogin?: boolean }) {
   const searchParams = useSearchParams();
   const errorCode = searchParams.get("error");
   const shownErrorRef = React.useRef<string | null>(null);
@@ -44,21 +47,21 @@ export default function LoginPage() {
 
     if (errorCode === "pending-approval") {
       notify.warning(
-        "Conta em análise",
-        "Sua conta institucional está em análise para aprovação. Volte mais tarde.",
+        "Acesso aguardando aprovação",
+        "Um responsável precisa liberar sua conta antes do primeiro acesso.",
       );
     } else if (errorCode === "access-rejected") {
       notify.error(
-        "Acesso negado",
-        "Seu acesso foi negado. Entre em contato com um responsável pelo controle de usuários.",
+        "Acesso recusado",
+        "Fale com um responsável pelo sistema para pedir a liberação.",
       );
     } else if (
       errorCode === "unauthorized" ||
       errorCode === "unauthorized-domain"
     ) {
       notify.error(
-        "Conta não autorizada",
-        "Solicite liberação para um responsável pelo controle de usuários.",
+        "Conta sem acesso",
+        "Peça a liberação a um responsável pelo sistema.",
       );
     }
 
@@ -73,36 +76,45 @@ export default function LoginPage() {
     window.location.href = "/api/auth/signin/institucional";
   }
 
+  const [demoPending, setDemoPending] = React.useState<DemoKind | null>(null);
+  const [, startTransition] = React.useTransition();
+
+  function loginAsDemo(kind: DemoKind) {
+    setDemoPending(kind);
+    startTransition(async () => {
+      try {
+        await demoSignInAction(kind);
+      } catch (error) {
+        // O redirect do Next pode chegar como exceção: repassa e só trata o resto.
+        unstable_rethrow(error);
+        notify.error("Não foi possível entrar", "Tente novamente em instantes.");
+        setDemoPending(null);
+      }
+    });
+  }
+
   return (
     <div className="min-h-dvh bg-background sm:flex sm:items-center sm:justify-center sm:p-6">
       <Card className="flex min-h-dvh w-full flex-col justify-center rounded-none border-0 shadow-none sm:min-h-0 sm:max-w-md sm:rounded-2xl sm:border sm:shadow-sm">
-        <Card.Header>
-          <Card.Title className="text-center text-xl font-semibold tracking-tight">
-            Entrega de Certificado de Horas
-          </Card.Title>
+        <Card.Header className="flex flex-col items-center gap-6 text-center">
+          <div className="flex items-center justify-center gap-8">
+            <CcompLogo className="size-22" />
+            <UfsjLogo className="size-22" />
+          </div>
+          <div className="flex flex-col gap-1">
+            <h1 className="text-xl font-semibold tracking-tight">
+              Entrega de certificados de horas
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              Entre com sua conta para enviar e acompanhar seus certificados.
+            </p>
+          </div>
         </Card.Header>
 
-        <Card.Content className="space-y-4">
-          <div className="grid grid-cols-2 pb-6 pt-2">
-            <Image
-              src="/Ccomp.png"
-              alt="Logo"
-              width={120}
-              height={120}
-              className="mx-auto"
-            />
-            <Image
-              src="/UFSJ.png"
-              alt="Logo UFSJ"
-              width={120}
-              height={120}
-              className="mx-auto"
-            />
-          </div>
-
+        <Card.Content className="flex flex-col gap-3">
           <Button
             intent="primary"
-            className="w-full gap-2.5 p-5"
+            size="lg" className="w-full gap-2"
             onClick={loginWithGoogle}
           >
             <GoogleIcon />
@@ -111,18 +123,49 @@ export default function LoginPage() {
 
           <Button
             intent="secondary"
-            className="w-full gap-2.5 p-5"
+            size="lg" className="w-full gap-2"
             onClick={loginWithInstitutional}
           >
-            <Image
-              src="/UFSJ.png"
-              alt=""
-              width={20}
-              height={20}
-              className="size-5  object-contain p-0.5"
-            />
-            Entrar com SSO
+            {/* Decorativo; segue a cor do texto do botão. */}
+            <UfsjLogo title="" tone="current" className="size-5" />
+            Entrar com a conta UFSJ
           </Button>
+
+          {demoLogin && (
+            <section
+              aria-labelledby="demo-login-title"
+              className="mt-3 flex flex-col gap-3 border-t pt-5"
+            >
+              <div className="flex flex-col gap-1 text-center">
+                <h2 id="demo-login-title" className="text-sm font-semibold">
+                  Acesso de demonstração
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Contas de teste compartilhadas. Não use dados reais.
+                </p>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <Button
+                  intent="tertiary"
+                  size="lg"
+                  className="w-full"
+                  disabled={demoPending !== null}
+                  onClick={() => loginAsDemo("student")}
+                >
+                  {demoPending === "student" ? "Entrando…" : "Entrar como aluno"}
+                </Button>
+                <Button
+                  intent="tertiary"
+                  size="lg"
+                  className="w-full"
+                  disabled={demoPending !== null}
+                  onClick={() => loginAsDemo("admin")}
+                >
+                  {demoPending === "admin" ? "Entrando…" : "Entrar como administrador"}
+                </Button>
+              </div>
+            </section>
+          )}
         </Card.Content>
       </Card>
     </div>

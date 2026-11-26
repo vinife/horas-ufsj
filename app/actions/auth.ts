@@ -1,9 +1,14 @@
 "use server";
 
-import { deleteSession } from "@/lib/session";
+import { auditStandalone } from "@/lib/audit/audit";
+import { contextFromHeaders, runWithRequestContext } from "@/lib/audit/context";
+import { demoLoginKindSchema } from "@/lib/schemas/auth.schema";
+import { deleteSession, getSession } from "@/lib/session";
 import { SESSION_COOKIE } from "@/lib/server/auth";
-import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
+import { isDemoLoginEnabled, startDemoSession } from "@/lib/server/demo-login";
+import { parseOrThrow } from "@/lib/validators/parse";
+import { cookies, headers } from "next/headers";
+import { notFound, redirect } from "next/navigation";
 
 const AUTH_COOKIES = [
   SESSION_COOKIE,
@@ -17,6 +22,17 @@ export async function signOutAction() {
   const cookieStore = await cookies();
   const sessionId = cookieStore.get(SESSION_COOKIE)?.value;
   if (sessionId) {
+    const session = await getSession(sessionId);
+    if (session) {
+      await runWithRequestContext(contextFromHeaders(await headers(), "signOutAction"), () =>
+        auditStandalone({
+          action: "auth.logout",
+          entityType: "User",
+          entityId: session.sub,
+          actor: { type: "user", id: session.sub, label: session.name ?? session.email ?? session.sub },
+        }),
+      );
+    }
     await deleteSession(sessionId);
   }
 
@@ -25,4 +41,31 @@ export async function signOutAction() {
   }
 
   redirect("/login");
+}
+
+/**
+ * Entra com uma conta de demonstração (aluno ou administrador). Só existe com
+ * `DEMO_LOGIN=true`; sem a variável responde 404 (ver lib/server/demo-login.ts).
+ */
+export async function demoSignInAction(kind: unknown) {
+  if (!isDemoLoginEnabled()) notFound();
+  const parsedKind = parseOrThrow(demoLoginKindSchema, kind);
+
+  const { session, redirectTo } = await runWithRequestContext(
+    contextFromHeaders(await headers(), "demoSignInAction"),
+    () => startDemoSession(parsedKind),
+  );
+
+  const cookieStore = await cookies();
+  cookieStore.set({
+    name: SESSION_COOKIE,
+    value: session.id,
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    expires: session.expiresAt,
+  });
+
+  redirect(redirectTo);
 }

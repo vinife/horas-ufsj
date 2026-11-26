@@ -4,43 +4,24 @@ import {
   CardHeader,
   CardTitle,
   CardDescription,
+  CardAction,
   CardContent,
   CardFooter,
 } from "@/components/ui/card"
-import { cn } from "@/lib/utils"
 
-type DSCardProps = React.ComponentProps<typeof UICard> & {
-  padding?: "sm" | "md" | "lg"
-}
-
-export function Card({
-  padding = "md",
-  className,
-  ...props
-}: DSCardProps) {
-  const paddingStyles = {
-    sm: "p-4",
-    // No mobile o padding horizontal fica só o interno (px-6 do Header/
-    // Content); somar os dois deixava ~48px por lado em telas estreitas.
-    md: "px-0 py-4 sm:p-6",
-    lg: "p-8",
-  }
-
-  return (
-    <UICard
-      className={cn(
-        "border-border shadow-sm",
-        paddingStyles[padding],
-        className
-      )}
-      {...props}
-    />
-  )
+/**
+ * Card do design system. O espaçamento vive só nas partes
+ * (Header/Content/Footer: px-4 sm:px-6; card: py-4 sm:py-6, gap-4),
+ * para não somar padding externo e interno.
+ */
+export function Card(props: React.ComponentProps<typeof UICard>) {
+  return <UICard {...props} />
 }
 
 // Reexporta subcomponentes para manter API
 Card.Header = CardHeader
 Card.Title = CardTitle
 Card.Description = CardDescription
+Card.Action = CardAction
 Card.Content = CardContent
 Card.Footer = CardFooter

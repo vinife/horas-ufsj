@@ -1,12 +1,15 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { parseAsString, useQueryState } from "nuqs";
 import { AdminCard } from "@/components/features/complementar/complementar-admin-card";
+import { Button } from "@/components/ds/button";
 import { Card } from "@/components/ds/card";
 import { ExtensionAdminCard } from "@/components/features/extensao/extension-admin-card";
 import { Header } from "@/components/layout/header/header";
+import { PageContainer, PageHeader } from "@/components/layout/page";
 import { InternshipAdminCard } from "@/components/features/estagio/internship-admin-card";
 import { UsersCard } from "@/components/features/usuarios/users-card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -19,24 +22,28 @@ const TABS = [
   {
     id: "Complementar",
     label: "Complementar",
+    shortLabel: "Co",
     permission: "canManageComplementar",
     notificationKey: "complementar",
   },
   {
     id: "Extensão",
     label: "Extensão",
+    shortLabel: "Ex",
     permission: "canManageExtensao",
     notificationKey: "extensao",
   },
   {
     id: "Estágio",
     label: "Estágio",
+    shortLabel: "Es",
     permission: "canManageEstagio",
     notificationKey: "estagio",
   },
   {
     id: "Usuarios",
     label: "Usuários",
+    shortLabel: "Us",
     permission: "canManageUsers",
     notificationKey: "usuarios",
   },
@@ -115,7 +122,7 @@ export default function AdminDashboardPage() {
   }, [tabParam, activeTabId, setTabParam]);
 
   return (
-    <div className="h-screen flex flex-col">
+    <div className="h-dvh flex flex-col">
       <Header
         tabs={tabsWithNotifications}
         activeTabId={activeTabId ?? undefined}
@@ -127,73 +134,75 @@ export default function AdminDashboardPage() {
           void signOutAction();
         }}
       />
-      <main className="flex-1 min-h-0 p-4">
-        <div className="mx-auto h-full w-full max-w-4xl">
+      <main className="flex-1 min-h-0">
+        <PageContainer key={activeTabId ?? "none"} fill>
           {authStatus === "loading" ? (
-            <Card className="m-0">
-              <Card.Header>
-                <Skeleton className="h-7 w-64" />
-              </Card.Header>
-              <Card.Content className="space-y-4">
-                <Skeleton className="h-10 w-full" />
-                <Skeleton className="h-10 w-full" />
-                <Skeleton className="h-90 w-full" />
-              </Card.Content>
-            </Card>
+            <>
+              <Skeleton className="h-8 w-64" />
+              <Skeleton className="h-9 w-full sm:max-w-sm" />
+              <Skeleton className="min-h-0 w-full flex-1 rounded-xl" />
+            </>
           ) : null}
 
           {showNoPermissionMessage ? (
-            <Card className="m-0">
-              <Card.Header>
-                <Card.Title>Acesso administrativo pendente</Card.Title>
-              </Card.Header>
-              <Card.Content className="space-y-3 text-sm text-muted-foreground">
-                <p>Requisite acesso ao responsável.</p>
-                {authUser.responsibleEmails.length > 0 ? (
-                  <div>
-                    <p className="mb-1 font-medium text-foreground">
-                      Responsáveis cadastrados com acesso ao controle de
-                      usuários:
-                    </p>
-                    <ul className="list-disc pl-5">
+            <>
+              <PageHeader
+                title="Acesso administrativo pendente"
+                description="Sua conta ainda não tem permissão em nenhuma área. Peça acesso a um responsável."
+              />
+              <Card>
+                <Card.Header>
+                  <Card.Title>Quem pode liberar seu acesso</Card.Title>
+                </Card.Header>
+                <Card.Content className="text-sm">
+                  {authUser.responsibleEmails.length > 0 ? (
+                    <ul className="flex flex-col gap-1.5">
                       {authUser.responsibleEmails.map((email) => (
-                        <li key={email}>{email}</li>
+                        <li key={email} className="text-foreground">
+                          {email}
+                        </li>
                       ))}
                     </ul>
-                  </div>
-                ) : (
-                  <p>
-                    Ainda não há responsáveis cadastrados com acesso ao controle
-                    de usuários.
-                  </p>
-                )}
-              </Card.Content>
-            </Card>
+                  ) : (
+                    <p className="text-muted-foreground">
+                      Ainda não há responsáveis cadastrados com acesso ao
+                      controle de usuários.
+                    </p>
+                  )}
+                </Card.Content>
+              </Card>
+            </>
+          ) : null}
+
+          {authStatus === "authed" &&
+          authUser?.role === "admin" &&
+          allowedTabs.length === 0 &&
+          authUser.permissions.canViewAuditLog ? (
+            <PageHeader
+              title="Auditoria"
+              description="Sua conta tem acesso à trilha de auditoria do sistema."
+              actions={
+                <Button asChild>
+                  <Link href="/admin/auditoria">Abrir auditoria</Link>
+                </Button>
+              }
+            />
           ) : null}
 
           {activeTabId === "Complementar" && (
             <AdminCard
-              title="Comprovantes de Atividades Complementar"
+              title="Atividades complementares"
               uploadType="complementar"
-              className="m-0 h-full"
             />
           )}
           {activeTabId === "Extensão" && (
-            <ExtensionAdminCard title="Extensão" className="m-0 h-full" />
+            <ExtensionAdminCard title="Projetos de extensão" />
           )}
           {activeTabId === "Estágio" && (
-            <InternshipAdminCard
-              title="Estágios em andamento"
-              className="m-0 h-full"
-            />
+            <InternshipAdminCard title="Estágios" />
           )}
-          {activeTabId === "Usuarios" && (
-            <UsersCard
-              title="Usuários cadastrados e autorizados"
-              className="m-0 h-full"
-            />
-          )}
-        </div>
+          {activeTabId === "Usuarios" && <UsersCard title="Usuários" />}
+        </PageContainer>
       </main>
     </div>
   );

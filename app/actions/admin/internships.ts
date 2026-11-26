@@ -34,7 +34,7 @@ export async function getAdminInternshipsAction(
 ): Promise<
   ActionResult<{ students: AdminInternshipRow[]; meta: PaginationMeta }>
 > {
-  return runAction(async () => {
+  return runAction("getAdminInternshipsAction", async () => {
     await requireAdmin("canManageEstagio");
     const query = parseOrThrow(
       internshipSearchQuerySchema,
@@ -54,7 +54,7 @@ export async function reviewInternshipSubmissionAction(
   submissionId: string,
   formData: FormData,
 ): Promise<ActionResult<AdminInternshipRow>> {
-  return runAction(async () => {
+  return runAction("reviewInternshipSubmissionAction", async () => {
     await requireAdmin("canManageEstagio");
     const id = parseOrThrow(idSchema, submissionId, ROUTE_PARAMS_ERROR);
     const body = parseFormDataOrThrow(reviewInternshipSubmissionSchema, formData);
@@ -67,7 +67,7 @@ export async function reviewInternshipDocumentAction(
   documentId: string,
   input: z.input<typeof reviewInternshipDocumentSchema>,
 ): Promise<ActionResult<AdminInternshipRow>> {
-  return runAction(async () => {
+  return runAction("reviewInternshipDocumentAction", async () => {
     await requireAdmin("canManageEstagio");
     const ids = {
       internshipId: parseOrThrow(idSchema, internshipId, ROUTE_PARAMS_ERROR),
@@ -82,7 +82,7 @@ export async function setInternshipHoursAction(
   internshipId: string,
   input: z.input<typeof setInternshipHoursSchema>,
 ): Promise<ActionResult<AdminInternshipRow>> {
-  return runAction(async () => {
+  return runAction("setInternshipHoursAction", async () => {
     await requireAdmin("canManageEstagio");
     const id = parseOrThrow(idSchema, internshipId, ROUTE_PARAMS_ERROR);
     const body = parseOrThrow(setInternshipHoursSchema, input);
@@ -94,7 +94,7 @@ export async function finalizeInternshipAction(
   internshipId: string,
   input: z.input<typeof finalizeInternshipSchema>,
 ): Promise<ActionResult<AdminInternshipRow>> {
-  return runAction(async () => {
+  return runAction("finalizeInternshipAction", async () => {
     await requireAdmin("canManageEstagio");
     const id = parseOrThrow(idSchema, internshipId, ROUTE_PARAMS_ERROR);
     const body = parseOrThrow(finalizeInternshipSchema, input);

@@ -4,6 +4,12 @@ import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Circle, FileSignature } from "lucide-react";
 import { Card } from "@/components/ds/card";
+import { PageHeader } from "@/components/layout/page";
+import { OnboardingButton } from "@/components/shared/onboarding/onboarding-button";
+import { OnboardingDialog } from "@/components/shared/onboarding/onboarding-dialog";
+import { useOnboarding } from "@/components/shared/onboarding/use-onboarding";
+import { studentEstagioOnboarding } from "@/components/features/estagio/internship-onboarding";
+import { useHourLimits } from "@/components/shared/hour-limits/use-hour-limits";
 import { Button } from "@/components/ds/button";
 import { notify } from "@/components/ds/feedback/notification";
 import { InternshipFormDialog } from "@/components/features/estagio/internship-form-dialog";
@@ -84,9 +90,9 @@ const DOCUMENT_KIND_ORDER: InternshipDocumentKind[] = [
 
 const DOCUMENT_KIND_LABELS: Record<InternshipDocumentKind, string> = {
   PARTIAL_REPORT: "Relatório parcial",
-  COMPLETION_TERM: "Termo de Realização do Estágio",
+  COMPLETION_TERM: "Termo de realização do estágio",
   FINAL_REPORT: "Relatório final",
-  TERMINATION_TERM: "Termo de Rescisão",
+  TERMINATION_TERM: "Termo de rescisão",
 };
 
 const DOCUMENT_KIND_GROUP_LABELS: Record<InternshipDocumentKind, string> = {
@@ -170,7 +176,8 @@ function ExtensionSubitems({
   }
 
   return (
-    <div className="grid gap-2 border-l-2 pl-4">
+    <div className="flex flex-col gap-2 border-t pt-4">
+      <h3 className="text-sm font-medium text-foreground">Aditivos</h3>
       {approvedExtensions.map((submission) => (
         <div
           key={submission.id}
@@ -189,7 +196,7 @@ function ExtensionSubitems({
           {latestExtension.status === "REJECTED" ? (
             <Tooltip>
               <TooltipTrigger asChild>
-                <Badge variant="denied">Aditivo rejeitado</Badge>
+                <Badge variant="denied">Aditivo recusado</Badge>
               </TooltipTrigger>
               <TooltipContent>
                 {latestExtension.feedback?.trim() ||
@@ -225,12 +232,12 @@ function DocumentSubitems({
   }
 
   return (
-    <div className="grid gap-3 border-l-2 pl-4">
+    <div className="flex flex-col gap-4">
       {groups.map((group) => (
-        <div key={group.kind} className="grid gap-1.5">
-          <p className="text-xs font-medium text-muted-foreground">
+        <div key={group.kind} className="flex flex-col gap-2">
+          <h3 className="text-sm font-medium text-foreground">
             {DOCUMENT_KIND_GROUP_LABELS[group.kind]}
-          </p>
+          </h3>
           {group.items.map((document) => (
             <div
               key={document.id}
@@ -239,7 +246,7 @@ function DocumentSubitems({
               {document.status === "REJECTED" ? (
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <Badge variant="denied">Rejeitado</Badge>
+                    <Badge variant="denied">Recusado</Badge>
                   </TooltipTrigger>
                   <TooltipContent>
                     {document.feedback?.trim() ||
@@ -269,11 +276,12 @@ function CertificateChecklist({ internship }: { internship: InternshipPayload })
       : null;
 
   return (
-    <div className="grid gap-2 rounded-lg border bg-muted/30 p-4">
-      <p className="text-sm font-medium text-foreground">
-        Para receber o certificado
-      </p>
-      <ul className="grid gap-1.5">
+    <Card>
+      <Card.Header>
+        <Card.Title>Para receber o certificado</Card.Title>
+      </Card.Header>
+      <Card.Content className="flex flex-col gap-3">
+      <ul className="flex flex-col gap-2">
         {items.map((item) => {
           const done = item.approved >= item.required;
           const Icon = done ? CheckCircle2 : Circle;
@@ -301,17 +309,18 @@ function CertificateChecklist({ internship }: { internship: InternshipPayload })
         })}
       </ul>
       <p className="text-xs text-muted-foreground">
-        Um relatório parcial a cada 6 meses de estágio. O Termo de Realização e
-        o Relatório final são enviados após o término ou encerramento
+        Um relatório parcial a cada 6 meses de estágio. O termo de realização e
+        o relatório final são enviados após o término ou encerramento
         antecipado{internship.status === "TERMINATED"
-          ? ", junto com o Termo de Rescisão"
+          ? ", junto com o termo de rescisão"
           : ""}
         .
         {nextPartialReportDate
           ? ` Próximo relatório parcial a partir de ${formatRuleDate(nextPartialReportDate)}.`
           : ""}
       </p>
-    </div>
+      </Card.Content>
+    </Card>
   );
 }
 
@@ -329,7 +338,7 @@ function formatStatus(status: InternshipPayload["status"]) {
     case "ACTIVE":
       return { label: "Ativo", variant: "active" as const };
     case "REJECTED":
-      return { label: "Rejeitado", variant: "denied" as const };
+      return { label: "Recusado", variant: "denied" as const };
     case "COMPLETED":
       return { label: "Concluído", variant: "secondary" as const };
     case "TERMINATED":
@@ -363,8 +372,8 @@ export function InternshipCard({
 
     if (hasShownLoadErrorRef.current) return;
     notify.error(
-      "Falha ao carregar estágio",
-      "Não foi possível carregar as informações do estágio.",
+      "Não foi possível carregar seu estágio",
+      "Tente novamente em instantes.",
     );
     hasShownLoadErrorRef.current = true;
   }, [isError]);
@@ -393,26 +402,35 @@ export function InternshipCard({
     internship.start !== null &&
     internship.status !== "REJECTED";
 
-  return (
-    <Card className={cn("mx-auto w-full max-w-3xl", className)}>
-      <Card.Header className="space-y-2 text-center">
-        <Card.Title className="text-2xl font-bold tracking-tight sm:text-3xl">
-          {title}
-        </Card.Title>
-        <Card.Description className="mx-auto max-w-md text-sm leading-relaxed text-muted-foreground sm:text-base">
-          Envie o termo do seu estágio. A coordenação preenche os dados,
-          assina e devolve o termo para dar início ao estágio.
-        </Card.Description>
-      </Card.Header>
+  const onboardingContent = studentEstagioOnboarding(useHourLimits());
+  const onboarding = useOnboarding(onboardingContent.key);
 
-      <Card.Content className="space-y-6">
+  return (
+    <>
+      <OnboardingDialog
+        open={onboarding.open}
+        onOpenChange={onboarding.setOpen}
+        content={onboardingContent}
+      />
+
+      <PageHeader
+        title={title}
+        help={<OnboardingButton onClick={() => onboarding.setOpen(true)} />}
+        description="Envie o termo do seu estágio. A coordenação preenche os dados, assina e devolve o termo para dar início ao estágio."
+      />
+
+      <Card className={className}>
+        <Card.Header>
+          <Card.Title>Seu estágio</Card.Title>
+        </Card.Header>
+        <Card.Content className="flex flex-col gap-4">
         {isLoading ? (
-          <div className="flex items-center justify-center rounded-lg border bg-muted/30 p-6">
+          <div className="flex items-center justify-center py-6">
             <Spinner className="size-5 text-muted-foreground" />
           </div>
         ) : !internship ? (
-          <div className="flex flex-col items-center gap-4 rounded-lg border bg-muted/30 p-6 text-center">
-            <div className="space-y-1">
+          <div className="flex flex-col items-center gap-4 rounded-lg border border-dashed p-6 text-center">
+            <div className="flex flex-col gap-1">
               <p className="text-sm font-medium text-foreground">
                 Nenhum estágio cadastrado
               </p>
@@ -426,8 +444,8 @@ export function InternshipCard({
             </Button>
           </div>
         ) : (
-          <div className="flex flex-col gap-4 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0 space-y-1">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-w-0 flex-col gap-1">
               <div className="flex flex-wrap items-center gap-2">
                 <p className="truncate font-medium text-foreground">
                   {internship.company
@@ -488,7 +506,23 @@ export function InternshipCard({
           </div>
         )}
 
-        {internship && eligibleDocumentKinds.length > 0 ? (
+        {internship ? (
+          <ExtensionSubitems submissions={internship.submissions} />
+        ) : null}
+        </Card.Content>
+      </Card>
+
+      {internship &&
+      (eligibleDocumentKinds.length > 0 || internship.documents.length > 0) ? (
+        <Card>
+          <Card.Header>
+            <Card.Title>Documentos</Card.Title>
+            <Card.Description>
+              Relatórios e termos enviados durante o estágio.
+            </Card.Description>
+          </Card.Header>
+          <Card.Content className="flex flex-col gap-4">
+        {eligibleDocumentKinds.length > 0 ? (
           <div className="flex flex-wrap gap-2">
             {eligibleDocumentKinds.map((kind) => (
               <Button
@@ -503,18 +537,14 @@ export function InternshipCard({
           </div>
         ) : null}
 
-        {internship && hasStarted ? (
-          <CertificateChecklist internship={internship} />
-        ) : null}
+        <DocumentSubitems documents={internship.documents} />
+          </Card.Content>
+        </Card>
+      ) : null}
 
-        {internship ? (
-          <ExtensionSubitems submissions={internship.submissions} />
-        ) : null}
-
-        {internship ? (
-          <DocumentSubitems documents={internship.documents} />
-        ) : null}
-      </Card.Content>
+      {internship && hasStarted ? (
+        <CertificateChecklist internship={internship} />
+      ) : null}
 
       <InternshipFormDialog
         open={isDialogOpen}
@@ -534,6 +564,6 @@ export function InternshipCard({
           onSuccess={handleSuccess}
         />
       ) : null}
-    </Card>
+    </>
   );
 }

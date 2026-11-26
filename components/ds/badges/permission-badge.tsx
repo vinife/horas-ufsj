@@ -1,10 +1,11 @@
-import { Users } from "lucide-react";
+import { History, Users } from "lucide-react";
 
 export const PERMISSION_KEYS = [
   "canManageUsers",
   "canManageExtensao",
   "canManageComplementar",
   "canManageEstagio",
+  "canViewAuditLog",
 ] as const;
 
 export type PermissionKey = (typeof PERMISSION_KEYS)[number];
@@ -17,6 +18,7 @@ const PERMISSION_META: Record<
   canManageExtensao: { label: "Extensão", letter: "E" },
   canManageComplementar: { label: "Complementar", letter: "C" },
   canManageEstagio: { label: "Estágio", letter: "S" },
+  canViewAuditLog: { label: "Auditoria", icon: History },
 };
 
 type PermissionBadgeProps = {
@@ -28,7 +30,7 @@ export function PermissionBadge({ permission }: PermissionBadgeProps) {
 
   return (
     <span
-      className="inline-flex size-7 items-center justify-center rounded-full border border-border bg-muted/50 text-[11px] font-medium text-muted-foreground"
+      className="inline-flex size-7 items-center justify-center rounded-full border border-border bg-muted/50 text-xs font-medium text-muted-foreground"
       title={label}
       aria-label={label}
     >

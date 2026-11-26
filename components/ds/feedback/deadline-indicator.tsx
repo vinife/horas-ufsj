@@ -26,7 +26,7 @@ export function DeadlineIndicator({
       <span
         className={cn(
           "inline-flex items-center gap-1 font-medium text-status-denied-text",
-          compact ? "text-[11px]" : "text-xs",
+          "text-xs",
         )}
       >
         <TriangleAlert className="size-3.5" />
@@ -42,7 +42,7 @@ export function DeadlineIndicator({
       className={cn(
         "inline-flex items-center gap-1 font-medium",
         isNearDeadline ? "text-status-pending-text" : "text-foreground",
-        compact ? "text-[11px]" : "text-xs",
+        "text-xs",
       )}
     >
       <Clock3 className="size-3.5" />

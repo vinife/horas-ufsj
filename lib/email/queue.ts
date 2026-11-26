@@ -1,33 +1,36 @@
 import { Queue } from "bullmq";
-import type { OutgoingEmail } from "./gmail-client";
+import { redisConnection } from "@/lib/redis-connection";
+import type { OutgoingMail } from "./types";
+import { createLogger } from "@/lib/logger";
 
-const QUEUE_NAME = "emails";
+const log = createLogger("MailQueue");
 
-export const emailQueue = new Queue(QUEUE_NAME, {
-  connection: {
-    host: process.env.REDIS_HOST || "localhost",
-    port: parseInt(process.env.REDIS_PORT || "6379"),
-  },
+export const SEND_MAIL_QUEUE = "send-mail";
+export const SEND_MAIL_ATTEMPTS = 5;
+
+/**
+ * Fila de envio. O Next só produz; quem fala SMTP é o mail-worker
+ * (workers/mail-worker.ts).
+ */
+export const sendMailQueue = new Queue<OutgoingMail>(SEND_MAIL_QUEUE, {
+  connection: redisConnection,
   defaultJobOptions: {
-    attempts: 3,
-    backoff: {
-      type: "exponential",
-      delay: 5000,
-    },
-    removeOnComplete: true,
-    removeOnFail: false,
+    attempts: SEND_MAIL_ATTEMPTS,
+    // 10s, 20s, 40s, 80s entre as tentativas
+    backoff: { type: "exponential", delay: 10_000 },
+    removeOnComplete: { count: 1000 },
+    removeOnFail: { count: 5000 },
   },
 });
 
 /**
- * Enfileira um email pra envio assíncrono — nunca bloqueia nem falha a
- * resposta da request que disparou o evento. Falhas de envio (ex.: a
- * delegação do Gmail ainda não foi configurada) ficam só no log do worker.
+ * Enfileira um e-mail para envio assíncrono — nunca bloqueia nem falha a
+ * request que disparou o evento. Falhas de envio ficam no log do mail-worker.
  */
-export async function enqueueEmail(email: OutgoingEmail) {
+export async function enqueueMail(mail: OutgoingMail) {
   try {
-    await emailQueue.add("send-email", email);
+    await sendMailQueue.add("send-mail", mail);
   } catch (error) {
-    console.error("[EmailQueue] Falha ao enfileirar email:", error);
+    log.error("Falha ao enfileirar e-mail", { error });
   }
 }

@@ -125,17 +125,16 @@ export function ExtensionProjectFormDialog({
       );
 
       notify.success(
-        "Proposta enviada",
-        "A proposta de extensão foi enviada para avaliação.",
+        "Projeto enviado para avaliação",
       );
       onSuccess?.();
       onOpenChange(false);
     } catch (error) {
       notify.error(
-        "Falha ao enviar proposta",
+        "Não foi possível enviar o projeto",
         error instanceof Error
           ? error.message
-          : "Não foi possível enviar a proposta de extensão.",
+          : "Tente novamente em instantes.",
       );
     } finally {
       setIsSubmitting(false);
@@ -144,16 +143,16 @@ export function ExtensionProjectFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>
             {mode === "create"
-              ? "Nova proposta de extensão"
-              : "Corrigir e reenviar proposta"}
+              ? "Novo projeto de extensão"
+              : "Corrigir e reenviar projeto"}
           </DialogTitle>
           <DialogDescription>
-            Informe os dados do projeto, programa ou ação de extensão para
-            avaliação da coordenação.
+            Informe os dados do projeto, programa ou ação de extensão para a
+            coordenação avaliar.
           </DialogDescription>
         </DialogHeader>
 
@@ -165,7 +164,7 @@ export function ExtensionProjectFormDialog({
             <Input
               value={formState.title}
               onChange={(event) => updateField("title", event.target.value)}
-              placeholder="Ex.: Programa de extensão X"
+              placeholder="Ex.: Programa de inclusão digital"
             />
           </div>
 
@@ -185,7 +184,7 @@ export function ExtensionProjectFormDialog({
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="grid gap-2">
               <label className="text-sm font-medium">
-                Email do coordenador
+                E-mail do coordenador
               </label>
               <Input
                 type="email"
@@ -215,7 +214,7 @@ export function ExtensionProjectFormDialog({
             <Textarea
               value={formState.workPlan}
               onChange={(event) => updateField("workPlan", event.target.value)}
-              placeholder="Descreva as atividades de extensão a serem realizadas..."
+              placeholder="Descreva as atividades que serão realizadas"
               className="min-h-32"
             />
           </div>
@@ -240,7 +239,7 @@ export function ExtensionProjectFormDialog({
             {isSubmitting ? (
               <>
                 <Spinner className="h-4 w-4" />
-                Enviando...
+                Enviando…
               </>
             ) : (
               <>

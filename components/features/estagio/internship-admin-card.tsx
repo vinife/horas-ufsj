@@ -9,6 +9,13 @@ import {
 import { parseAsInteger, parseAsString, useQueryState } from "nuqs";
 import { Search } from "lucide-react";
 import { Card } from "@/components/ds/card";
+import { Toolbar } from "@/components/ds/data/toolbar";
+import { PageHeader } from "@/components/layout/page";
+import { OnboardingButton } from "@/components/shared/onboarding/onboarding-button";
+import { OnboardingDialog } from "@/components/shared/onboarding/onboarding-dialog";
+import { useOnboarding } from "@/components/shared/onboarding/use-onboarding";
+import { adminEstagioOnboarding } from "@/components/features/estagio/internship-onboarding";
+import { useHourLimits } from "@/components/shared/hour-limits/use-hour-limits";
 import { notify } from "@/components/ds/feedback/notification";
 import {
   InternshipAdminDialog,
@@ -74,7 +81,7 @@ function formatStatus(status: AdminInternshipRow["status"]) {
     case "ACTIVE":
       return { label: "Ativo", variant: "active" as const };
     case "REJECTED":
-      return { label: "Rejeitado", variant: "denied" as const };
+      return { label: "Recusado", variant: "denied" as const };
     case "COMPLETED":
       return { label: "Concluído", variant: "secondary" as const };
     case "TERMINATED":
@@ -145,8 +152,8 @@ export function InternshipAdminCard({
 
     if (hasShownLoadErrorRef.current) return;
     notify.error(
-      "Falha ao carregar estágios",
-      "Não foi possível carregar os estágios cadastrados.",
+      "Não foi possível carregar os estágios",
+      "Tente novamente em instantes.",
     );
     hasShownLoadErrorRef.current = true;
   }, [isError]);
@@ -227,38 +234,58 @@ export function InternshipAdminCard({
     setIsDialogOpen(true);
   };
 
+  const onboardingContent = adminEstagioOnboarding(useHourLimits());
+  const onboarding = useOnboarding(onboardingContent.key);
+
   return (
-    <Card className={cn("flex h-full min-h-0 flex-col", className)}>
-      <Card.Header className="justify-center">
-        <Card.Title className="text-xl sm:text-2xl text-center font-bold">
-          {title}
-        </Card.Title>
-      </Card.Header>
+    <>
+      <OnboardingDialog
+        open={onboarding.open}
+        onOpenChange={onboarding.setOpen}
+        content={onboardingContent}
+      />
 
-      <Card.Content className="flex min-h-0 flex-1 flex-col gap-5">
-        <form
-          className="relative mx-auto w-full sm:max-w-md -mt-6"
-          onSubmit={(event) => {
-            event.preventDefault();
-            setSearchValue(draftSearchValue, { history: "replace" });
-            setCurrentPage(1, { history: "replace" });
-          }}
-        >
-          <Input
-            value={draftSearchValue}
-            onChange={(event) => setDraftSearchValue(event.target.value)}
-            placeholder="Buscar aluno por nome ou email..."
-            className="pr-10"
-          />
-          <button
-            type="submit"
-            aria-label="Buscar"
-            className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+      <PageHeader
+        title={title}
+        help={<OnboardingButton onClick={() => onboarding.setOpen(true)} />}
+        description={
+          meta
+            ? `${meta.totalItems} estágio${meta.totalItems === 1 ? "" : "s"} cadastrado${meta.totalItems === 1 ? "" : "s"}`
+            : "Acompanhe os termos, aditivos e documentos dos estágios."
+        }
+      />
+
+      <Toolbar
+        start={
+          <form
+            className="relative w-full"
+            role="search"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setSearchValue(draftSearchValue, { history: "replace" });
+              setCurrentPage(1, { history: "replace" });
+            }}
           >
-            <Search className="h-4 w-4" />
-          </button>
-        </form>
+            <Input
+              value={draftSearchValue}
+              onChange={(event) => setDraftSearchValue(event.target.value)}
+              placeholder="Buscar por nome ou e-mail"
+              aria-label="Buscar aluno"
+              className="pr-10"
+            />
+            <button
+              type="submit"
+              aria-label="Buscar"
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+            >
+              <Search className="h-4 w-4" />
+            </button>
+          </form>
+        }
+      />
 
+      <Card className={cn("min-h-0 flex-1", className)}>
+      <Card.Content className="flex min-h-0 flex-1 flex-col gap-4">
         {isError && (
           <div className="text-sm text-muted-foreground">
             Tente novamente em instantes.
@@ -271,15 +298,15 @@ export function InternshipAdminCard({
               <TableRow>
                 <TableHead className="w-[35%]">Aluno</TableHead>
                 <TableHead className="hidden sm:table-cell w-[30%] text-left">
-                  Email
+                  E-mail
                 </TableHead>
                 <TableHead className="w-[15%] text-center">Status</TableHead>
                 <TableHead className="w-[20%] text-left">Empresa</TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody>
+            <TableBody className="stagger-children">
               {showLoadingSkeleton ? (
-                <TableLoadingSkeleton rows={6} columns={4} />
+                <TableLoadingSkeleton rows={6} columns={4} hiddenOnMobile={[1]} />
               ) : !isError && students.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={4} className="text-muted-foreground">
@@ -344,6 +371,7 @@ export function InternshipAdminCard({
           onSetHours={handleSetHours}
         />
       </Card.Content>
-    </Card>
+      </Card>
+    </>
   );
 }

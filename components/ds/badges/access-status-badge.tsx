@@ -16,7 +16,7 @@ const STATUS_META: Record<
     icon: CircleDot,
   },
   REJECTED: {
-    label: "Rejeitado",
+    label: "Recusado",
     className: "text-status-denied-text",
     icon: UserX,
   },

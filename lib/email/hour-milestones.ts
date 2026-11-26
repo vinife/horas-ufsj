@@ -1,14 +1,19 @@
 import { db } from "@/lib/db";
-import { enqueueEmail } from "@/lib/email/queue";
+import { enqueueMail } from "@/lib/email/queue";
 import { hourMilestoneEmail } from "@/lib/email/templates";
+import { getTemplateContent } from "@/lib/email/template-content";
+import { estagioCapOf } from "@/lib/settings/definitions/hours";
+import { getSetting } from "@/lib/settings/server";
 import {
   computeHourTotals,
-  DEFAULT_MILESTONE_LIMITS,
   reachedMilestones,
   type HourTotals,
   type MilestoneKind,
   type MilestoneLimits,
 } from "@/lib/hour-milestones/rules";
+import { createLogger } from "@/lib/logger";
+
+const log = createLogger("HourMilestones");
 
 type NotifiedField =
   | "complementarCompletedNotifiedAt"
@@ -46,16 +51,11 @@ const MILESTONE_FIELDS: Record<
 };
 
 async function getMilestoneLimits(): Promise<MilestoneLimits> {
-  const config = await db.systemConfig.findUnique({
-    where: { id: "current_config" },
-    select: { complementarLimit: true, extensaoLimit: true },
-  });
-
+  const hours = await getSetting("hours");
   return {
-    complementar:
-      config?.complementarLimit ?? DEFAULT_MILESTONE_LIMITS.complementar,
-    extensao: config?.extensaoLimit ?? DEFAULT_MILESTONE_LIMITS.extensao,
-    estagio: DEFAULT_MILESTONE_LIMITS.estagio,
+    complementar: hours.complementarLimit,
+    extensao: hours.extensaoLimit,
+    estagio: estagioCapOf(hours),
   };
 }
 
@@ -131,11 +131,11 @@ export async function notifyHourMilestones(userId: string) {
           kind,
           totalHours: totals[fields.total],
           limitHours: limits[fields.total],
-        });
-        await enqueueEmail({ to: admin.email, subject, html });
+        }, await getTemplateContent("hourMilestone"));
+        await enqueueMail({ to: admin.email, subject, html });
       }
     }
   } catch (error) {
-    console.error("[HourMilestones] Falha ao processar marcos:", error);
+    log.error("Falha ao processar marcos de horas", { error });
   }
 }

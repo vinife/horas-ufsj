@@ -9,7 +9,6 @@ client_secret*.json
 node_modules
 .next
 tsconfig.tsbuildinfo
-npm-debug.log*
 .git
 .claude
 .vscode
@@ -21,3 +20,7 @@ docs
 Dockerfile
 docker-compose*.yml
 package-lock.json
+dist
+
+# Backups locais
+backups

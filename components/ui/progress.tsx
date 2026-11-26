@@ -10,6 +10,14 @@ function Progress({
   value,
   ...props
 }: React.ComponentProps<typeof ProgressPrimitive.Root>) {
+  // Monta vazia e enche até o valor no frame seguinte, para a barra
+  // "carregar" ao aparecer; depois acompanha as mudanças de valor.
+  const [shown, setShown] = React.useState(0)
+  React.useEffect(() => {
+    const frame = requestAnimationFrame(() => setShown(value || 0))
+    return () => cancelAnimationFrame(frame)
+  }, [value])
+
   return (
     <ProgressPrimitive.Root
       data-slot="progress"
@@ -21,8 +29,8 @@ function Progress({
     >
       <ProgressPrimitive.Indicator
         data-slot="progress-indicator"
-        className="size-full flex-1 bg-primary transition-all"
-        style={{ transform: `translateX(-${100 - (value || 0)}%)` }}
+        className="size-full flex-1 bg-primary transition-transform duration-700 ease-out-soft motion-reduce:transition-none"
+        style={{ transform: `translateX(-${100 - shown}%)` }}
       />
     </ProgressPrimitive.Root>
   )

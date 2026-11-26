@@ -97,17 +97,14 @@ export function InternshipFormDialog({
       );
 
       notify.success(
-        "Termo enviado",
-        "O termo foi enviado para assinatura da coordenação.",
+        "Termo enviado para assinatura da coordenação",
       );
       onSuccess?.();
       onOpenChange(false);
     } catch (error) {
       notify.error(
-        "Falha ao enviar termo",
-        error instanceof Error
-          ? error.message
-          : "Não foi possível enviar o termo.",
+        "Não foi possível enviar o termo",
+        error instanceof Error ? error.message : "Tente novamente em instantes.",
       );
     } finally {
       setIsSubmitting(false);
@@ -116,7 +113,7 @@ export function InternshipFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-lg">
         <div ref={dialogBodyRef} className="relative grid gap-4">
           <DialogHeader>
             <DialogTitle>{copy.title}</DialogTitle>
@@ -165,7 +162,7 @@ export function InternshipFormDialog({
               {isSubmitting ? (
                 <>
                   <Spinner className="h-4 w-4" />
-                  Enviando...
+                  Enviando…
                 </>
               ) : (
                 <>

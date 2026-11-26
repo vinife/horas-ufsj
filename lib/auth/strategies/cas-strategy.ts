@@ -1,6 +1,9 @@
 // lib/auth/strategies/cas-strategy.ts
 import { AuthStrategy, UserProfile } from "../types";
 import { XMLParser } from "fast-xml-parser";
+import { createLogger } from "@/lib/logger";
+
+const log = createLogger("CAS");
 
 export class CasStrategy implements AuthStrategy {
   private serviceUrl = `${process.env.NEXTAUTH_URL}/api/auth/callback/institucional`;
@@ -63,7 +66,7 @@ function isCasDebugEnabled() {
 
 function logCasDebug(message: string, payload: unknown) {
   if (!isCasDebugEnabled()) return;
-  console.log(`[CAS DEBUG] ${message}`, payload);
+  log.info(`[CAS DEBUG] ${message}`, { payload });
 }
 
 function maskTicket(ticket: string) {

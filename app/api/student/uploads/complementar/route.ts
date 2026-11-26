@@ -8,7 +8,7 @@ import { parseFormDataOrThrow } from "@/lib/validators/parse";
 import { NextResponse } from "next/server";
 
 export async function POST(request: Request) {
-  return runRoute(async () => {
+  return runRoute("POST /api/student/uploads/complementar", async () => {
     const session = await requireStudent();
     const input = parseFormDataOrThrow(
       uploadFormDataSchema,

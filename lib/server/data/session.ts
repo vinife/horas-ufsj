@@ -31,6 +31,8 @@ export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
       canManageExtensao: true,
       canManageEstagio: true,
       canManageUsers: true,
+      canViewAuditLog: true,
+      onboardingSeen: true,
     },
   });
 
@@ -67,5 +69,6 @@ export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
     permissions,
     hasAnyAdminPermission: hasAnyPermission,
     responsibleEmails,
+    onboardingSeen: user.onboardingSeen,
   };
 });

@@ -56,7 +56,7 @@ export function ExtensionCertificateUploadDialog({
           resolve({ ok: false, error: "Falha de conexão ao enviar arquivo." });
         };
         xhr.onabort = () => {
-          resolve({ ok: false, error: "Envio cancelado antes da conclusão." });
+          resolve({ ok: false, error: "Envio cancelado." });
         };
         xhr.onload = () => {
           if (xhr.status >= 200 && xhr.status < 300) {
@@ -91,8 +91,7 @@ export function ExtensionCertificateUploadDialog({
       }
 
       notify.success(
-        "Certificado enviado",
-        "O certificado foi enviado com sucesso e aguarda revisão.",
+        "Certificado enviado para avaliação",
       );
       onSuccess?.();
       onOpenChange(false);

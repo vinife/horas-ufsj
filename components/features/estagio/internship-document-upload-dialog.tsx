@@ -63,7 +63,7 @@ export function InternshipDocumentUploadDialog({
           resolve({ ok: false, error: "Falha de conexão ao enviar arquivo." });
         };
         xhr.onabort = () => {
-          resolve({ ok: false, error: "Envio cancelado antes da conclusão." });
+          resolve({ ok: false, error: "Envio cancelado." });
         };
         xhr.onload = () => {
           if (xhr.status >= 200 && xhr.status < 300) {
@@ -98,8 +98,7 @@ export function InternshipDocumentUploadDialog({
       }
 
       notify.success(
-        "Documento enviado",
-        `${kindLabel} enviado com sucesso e aguardando revisão.`,
+        `${kindLabel} enviado para avaliação`,
       );
       onSuccess?.();
       onOpenChange(false);
@@ -114,7 +113,7 @@ export function InternshipDocumentUploadDialog({
         <DialogHeader>
           <DialogTitle>{kindLabel}</DialogTitle>
           <DialogDescription>
-            Envie o arquivo em .pdf, .jpeg ou .png para validação da
+            Envie o arquivo em PDF, JPG ou PNG para avaliação da
             coordenação.
           </DialogDescription>
         </DialogHeader>

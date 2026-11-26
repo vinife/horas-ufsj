@@ -237,12 +237,12 @@ async function getFilesFromDropzoneEvent(event: DropEvent) {
 
 function getDropzoneEventErrorMessage(error: unknown) {
   if (error instanceof DOMException && error.name === "NotFoundError") {
-    return "Nao foi possivel acessar o arquivo arrastado. Verifique se ele ainda existe no disco ou selecione o arquivo pelo botao.";
+    return "Não foi possível acessar o arquivo arrastado. Verifique se ele ainda existe no computador ou selecione-o pelo botão.";
   }
 
   return error instanceof Error
     ? error.message
-    : "Nao foi possivel acessar o arquivo selecionado.";
+    : "Não foi possível acessar o arquivo selecionado.";
 }
 
 type DropFileContext = {

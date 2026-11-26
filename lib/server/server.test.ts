@@ -1,26 +1,6 @@
-import { beforeEach, describe, expect, mock, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
 
-// `server-only` lança erro fora do bundler do Next; em teste é um no-op.
-mock.module("server-only", () => ({}));
-
-let sessionCookie: string | undefined;
-let sessionPayload: Record<string, unknown> | null = null;
-let dbUser: Record<string, unknown> | null = null;
-
-mock.module("next/headers", () => ({
-  cookies: async () => ({
-    get: (name: string) =>
-      name === "session" && sessionCookie ? { value: sessionCookie } : undefined,
-  }),
-}));
-
-mock.module("@/lib/session", () => ({
-  getSession: async () => sessionPayload,
-}));
-
-mock.module("@/lib/db", () => ({
-  db: { user: { findUnique: async () => dbUser } },
-}));
+import { fake, resetFakes, signIn, stub } from "./testing/setup";
 
 const { runAction } = await import("./action");
 const { DomainError, unprocessable } = await import("./errors");
@@ -39,11 +19,7 @@ function adminUser(overrides: Record<string, unknown> = {}) {
   };
 }
 
-beforeEach(() => {
-  sessionCookie = undefined;
-  sessionPayload = null;
-  dbUser = null;
-});
+beforeEach(resetFakes);
 
 describe("runAction", () => {
   test("embrulha o retorno em { ok: true }", async () => {
@@ -98,46 +74,41 @@ describe("guards de autorização", () => {
   });
 
   test("sessão expirada no Redis → 401", async () => {
-    sessionCookie = "abc";
+    fake.sessionCookie = "abc"; // cookie presente, mas sem sessão no Redis
     expect(await statusOf(requireStudent())).toBe(401);
   });
 
   test("admin não acessa rotas de aluno e vice-versa → 403", async () => {
-    sessionCookie = "abc";
-    sessionPayload = { sub: "admin-1", role: "admin" };
+    signIn({ sub: "admin-1", role: "admin" });
     expect(await statusOf(requireStudent())).toBe(403);
 
-    sessionPayload = { sub: "student-1", role: "student" };
+    signIn({ sub: "student-1", role: "student" });
     expect(await statusOf(requireAdmin())).toBe(403);
   });
 
   test("admin aprovado com a permissão exigida passa", async () => {
-    sessionCookie = "abc";
-    sessionPayload = { sub: "admin-1", role: "admin" };
-    dbUser = adminUser();
+    signIn({ sub: "admin-1", role: "admin" });
+    stub({ "user.findUnique": adminUser() });
 
     const context = await requireAdmin("canManageComplementar");
     expect(context.admin.permissions.canManageComplementar).toBe(true);
   });
 
   test("admin sem a permissão exigida → 403", async () => {
-    sessionCookie = "abc";
-    sessionPayload = { sub: "admin-1", role: "admin" };
-    dbUser = adminUser();
+    signIn({ sub: "admin-1", role: "admin" });
+    stub({ "user.findUnique": adminUser() });
     expect(await statusOf(requireAdmin("canManageUsers"))).toBe(403);
   });
 
   test("admin ainda não aprovado no banco → 403 (mesmo com sessão de admin)", async () => {
-    sessionCookie = "abc";
-    sessionPayload = { sub: "admin-1", role: "admin" };
-    dbUser = adminUser({ accessStatus: "PENDING" });
+    signIn({ sub: "admin-1", role: "admin" });
+    stub({ "user.findUnique": adminUser({ accessStatus: "PENDING" }) });
     expect(await statusOf(requireAdmin())).toBe(403);
   });
 
   test("usuário rebaixado para aluno no banco → 403", async () => {
-    sessionCookie = "abc";
-    sessionPayload = { sub: "admin-1", role: "admin" };
-    dbUser = adminUser({ role: "STUDENT" });
+    signIn({ sub: "admin-1", role: "admin" });
+    stub({ "user.findUnique": adminUser({ role: "STUDENT" }) });
     expect(await statusOf(requireAdmin())).toBe(403);
   });
 });

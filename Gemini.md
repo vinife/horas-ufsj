@@ -12,8 +12,8 @@ This document outlines the conventions, technologies, and structural guidelines 
 *   **Language:** TypeScript
 *   **Styling:** Tailwind CSS
 *   **Database/ORM:** Prisma
-*   **Authentication:** NextAuth.js (implied by `app/api/auth` structure)
-*   **Package Manager:** Bun (primary), also `npm` for compatibility.
+*   **Authentication:** own cookie session in Redis (`lib/session.ts`) with Google OAuth and the UFSJ CAS; no NextAuth.
+*   **Runtime and package manager:** Bun everywhere (`bun add`, `bun run`, `bunx --bun`). Do not use npm, npx, tsx or node.
 *   **Linting/Formatting:** ESLint
 
 ## 3. Code Structure
@@ -75,25 +75,23 @@ The project follows a standard Next.js app router structure with additional cust
 
 *   The project uses ESLint for code linting (`eslint.config.mjs`).
 *   Ensure your editor integrates with ESLint to catch issues during development.
-*   Run `bun lint` or `npm run lint` before committing to ensure adherence to code style.
+*   Run `bun lint` before committing to ensure adherence to code style.
 
 ## 5. Running the Project
 
 1.  **Install dependencies:**
     ```bash
     bun install
-    # or npm install
     ```
 2.  **Set up environment variables:** Create a `.env` file based on `.env.example` (if available) and fill in the necessary values (e.g., database URL, auth secrets).
 3.  **Database setup:**
     ```bash
-    bun prisma migrate dev
-    bun prisma db seed
+    bunx --bun prisma migrate dev
+    bunx --bun prisma db seed
     ```
 4.  **Start the development server:**
     ```bash
     bun dev
-    # or npm run dev
     ```
 
 ## 6. Git Workflow

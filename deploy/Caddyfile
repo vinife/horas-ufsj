@@ -1,0 +1,52 @@
+# Proxy reverso com HTTPS automático (Let's Encrypt) para o horas-ufsj.
+#
+# Variáveis (vêm do .env pelo docker-compose):
+#   APP_DOMAIN  domínio público que aponta para este servidor (ex.: horas.ufsj.edu.br).
+#               Com "localhost" o Caddy usa a CA interna dele (só para teste local).
+#   ACME_EMAIL  e-mail de contato do Let's Encrypt (avisos de expiração).
+#
+# Requisitos: DNS de APP_DOMAIN apontando para o servidor e portas 80 e 443
+# abertas para a internet (a 80 é usada na emissão/renovação do certificado).
+# Certificados ficam no volume caddy_data — não apague.
+{
+	email {$ACME_EMAIL}
+	# API admin só dentro do container (healthcheck); nunca publicada.
+	admin localhost:2019
+}
+
+{$APP_DOMAIN} {
+	encode zstd gzip
+
+	# Acima do bodySizeLimit (26 MB) do next.config.ts.
+	request_body {
+		max_size 30MB
+	}
+
+	# /api/health é para a rede interna. De fora, só com X-Health-Token
+	# (conferido pela própria rota contra HEALTH_TOKEN, em tempo constante).
+	@health_externo {
+		path /api/health
+		not remote_ip private_ranges
+		not header X-Health-Token *
+	}
+	respond @health_externo 404
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		# SAMEORIGIN: o visualizador de arquivos usa iframe da própria origem.
+		X-Frame-Options "SAMEORIGIN"
+		-Server
+	}
+
+	reverse_proxy web:3000 {
+		# Id da requisição: o app grava nos logs e na auditoria.
+		header_up X-Request-Id {http.request.uuid}
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

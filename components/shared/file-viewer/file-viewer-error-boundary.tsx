@@ -55,7 +55,7 @@ export class FileViewerErrorBoundary extends React.Component<
               Não foi possível carregar o arquivo
             </p>
             <p className="text-xs">
-              Verifique se o arquivo possui uma URL válida.
+              O arquivo pode ter sido removido. Feche e tente abrir de novo.
             </p>
           </div>
         </div>

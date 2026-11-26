@@ -20,7 +20,7 @@ import type { z } from "zod";
 export async function getAdminUploadsAction(
   input: z.input<typeof uploadSearchQuerySchema>,
 ): Promise<ActionResult<AdminUploadsResponse>> {
-  return runAction(async () => {
+  return runAction("getAdminUploadsAction", async () => {
     await requireAdmin("canManageComplementar");
     const query = parseOrThrow(
       uploadSearchQuerySchema,
@@ -37,7 +37,7 @@ export async function reviewCertificateAction(
 ): Promise<
   ActionResult<Awaited<ReturnType<typeof reviewComplementarCertificate>>>
 > {
-  return runAction(async () => {
+  return runAction("reviewCertificateAction", async () => {
     await requireAdmin("canManageComplementar");
     const id = parseOrThrow(idSchema, certificateId, "Parâmetros de rota inválidos.");
     const body: ReviewCertificateInput = parseOrThrow(

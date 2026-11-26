@@ -27,7 +27,7 @@ export function UnapprovedUserRow({
         size="icon-sm"
         className="rounded-md border border-status-approved/30 bg-status-approved/10 text-status-approved-text hover:bg-status-approved/20 hover:text-status-approved-text"
         disabled={actionInFlightUserId === user.id}
-        aria-label="Aprovar solicitação"
+        aria-label="Aprovar acesso"
         onClick={(event) => {
           event.stopPropagation();
           onChangeStatus(user.id, "APPROVED", user.role);
@@ -43,7 +43,7 @@ export function UnapprovedUserRow({
         size="icon-sm"
         className="rounded-md border border-status-denied/30 bg-status-denied/10 text-status-denied-text hover:bg-status-denied/20 hover:text-status-denied-text"
         disabled={actionInFlightUserId === user.id}
-        aria-label="Negar solicitação"
+        aria-label="Recusar acesso"
         onClick={(event) => {
           event.stopPropagation();
           onChangeStatus(user.id, "REJECTED", user.role);

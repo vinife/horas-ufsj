@@ -1,4 +1,8 @@
 import { Queue } from "bullmq";
+import { redisConnection } from "@/lib/redis-connection";
+import { createLogger } from "@/lib/logger";
+
+const log = createLogger("ScheduledEmails");
 
 export const SCHEDULED_EMAILS_QUEUE = "scheduled-emails";
 
@@ -11,11 +15,6 @@ const SCHEDULES: Record<ScheduledEmailJob, string> = {
   "admin-digest": "0 8 * * 1-5",
   // RF23: todos os dias às 8h, para não perder a abertura de um prazo.
   "internship-reminders": "0 8 * * *",
-};
-
-export const redisConnection = {
-  host: process.env.REDIS_HOST || "localhost",
-  port: parseInt(process.env.REDIS_PORT || "6379"),
 };
 
 /**
@@ -53,5 +52,5 @@ export async function runScheduledEmailJob(name: string) {
     await sendInternshipReminders();
     return;
   }
-  console.warn(`[ScheduledEmails] Tarefa desconhecida: ${name}`);
+  log.warn("Tarefa agendada desconhecida", { name });
 }

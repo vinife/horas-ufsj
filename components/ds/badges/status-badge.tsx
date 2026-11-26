@@ -20,7 +20,7 @@ export function StatusBadge({
         variant="pending"
         className={cn(
           "gap-1 tabular-nums",
-          compact && "h-5 px-1.5 text-[11px]",
+          compact && "h-5 px-1.5",
         )}
         title={`${pendingCount} arquivo${pendingCount === 1 ? "" : "s"} pendente${pendingCount === 1 ? "" : "s"}`}
       >

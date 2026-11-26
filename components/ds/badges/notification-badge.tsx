@@ -21,7 +21,10 @@ export function NotificationBadge({
 
   return (
     <span
+      // A key remonta o contador quando o número muda, repetindo o "pop".
+      key={display}
       className={cn(
+        "animate-in fade-in zoom-in-50 duration-200 ease-out-soft motion-reduce:animate-none",
         "inline-flex h-4.5 shrink-0 select-none items-center justify-center rounded-full bg-status-pending/90 text-status-pending-foreground text-center text-[10px] font-medium tabular-nums leading-none ring-1 ring-black/10 dark:ring-white/10",
         sizeClass,
         className,

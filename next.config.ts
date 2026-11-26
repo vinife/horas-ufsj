@@ -3,6 +3,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   // Gera .next/standalone (servidor mínimo) usado pela imagem Docker.
   output: "standalone",
+  // pino usa worker threads opcionais: fica fora do bundle do servidor.
+  serverExternalPackages: ["pino"],
   images: {
     remotePatterns: [
       {

@@ -3,6 +3,11 @@
 import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ds/card";
+import { PageHeader } from "@/components/layout/page";
+import { OnboardingButton } from "@/components/shared/onboarding/onboarding-button";
+import { OnboardingDialog } from "@/components/shared/onboarding/onboarding-dialog";
+import { useOnboarding } from "@/components/shared/onboarding/use-onboarding";
+import { ADMIN_EXTENSAO_ONBOARDING } from "@/components/features/extensao/extension-onboarding";
 import { notify } from "@/components/ds/feedback/notification";
 import {
   ExtensionAdminDialog,
@@ -65,8 +70,8 @@ export function ExtensionAdminCard({
 
     if (hasShownLoadErrorRef.current) return;
     notify.error(
-      "Falha ao carregar extensão",
-      "Não foi possível carregar os projetos de extensão.",
+      "Não foi possível carregar os projetos",
+      "Tente novamente em instantes.",
     );
     hasShownLoadErrorRef.current = true;
   }, [isError]);
@@ -83,15 +88,28 @@ export function ExtensionAdminCard({
     setIsDialogOpen(true);
   };
 
-  return (
-    <Card className={cn("flex h-full min-h-0 flex-col", className)}>
-      <Card.Header className="justify-center">
-        <Card.Title className="text-xl sm:text-2xl text-center font-bold">
-          {title}
-        </Card.Title>
-      </Card.Header>
+  const onboarding = useOnboarding(ADMIN_EXTENSAO_ONBOARDING.key);
 
-      <Card.Content className="flex min-h-0 flex-1 flex-col gap-5">
+  return (
+    <>
+      <OnboardingDialog
+        open={onboarding.open}
+        onOpenChange={onboarding.setOpen}
+        content={ADMIN_EXTENSAO_ONBOARDING}
+      />
+
+      <PageHeader
+        title={title}
+        help={<OnboardingButton onClick={() => onboarding.setOpen(true)} />}
+        description={
+          students
+            ? `${students.length} aluno${students.length === 1 ? "" : "s"} com projetos cadastrados`
+            : "Avalie os projetos e certificados de extensão dos alunos."
+        }
+      />
+
+      <Card className={cn("min-h-0 flex-1", className)}>
+      <Card.Content className="flex min-h-0 flex-1 flex-col gap-4">
         {isError && (
           <div className="text-sm text-muted-foreground">
             Tente novamente em instantes.
@@ -104,7 +122,7 @@ export function ExtensionAdminCard({
               <TableRow>
                 <TableHead className="w-[35%]">Aluno</TableHead>
                 <TableHead className="hidden sm:table-cell w-[35%] text-left">
-                  Email
+                  E-mail
                 </TableHead>
                 <TableHead className="w-[15%] text-center">Projetos</TableHead>
                 <TableHead className="w-[15%] text-center">
@@ -112,9 +130,9 @@ export function ExtensionAdminCard({
                 </TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody>
+            <TableBody className="stagger-children">
               {isLoading ? (
-                <TableLoadingSkeleton rows={6} columns={4} />
+                <TableLoadingSkeleton rows={6} columns={4} hiddenOnMobile={[1]} />
               ) : !isError && (!students || students.length === 0) ? (
                 <TableRow>
                   <TableCell colSpan={4} className="text-muted-foreground">
@@ -172,6 +190,7 @@ export function ExtensionAdminCard({
           onStudentUpdate={setSelectedStudent}
         />
       </Card.Content>
-    </Card>
+      </Card>
+    </>
   );
 }

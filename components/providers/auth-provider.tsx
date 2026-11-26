@@ -14,6 +14,8 @@ export type AuthUser = {
   permissions: AdminPermissions;
   hasAnyAdminPermission: boolean;
   responsibleEmails: string[];
+  /** Chaves de onboarding já vistas (ver lib/schemas/onboarding.schema.ts). */
+  onboardingSeen: string[];
 };
 
 type AuthState = {

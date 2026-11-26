@@ -1,4 +1,7 @@
 import { createClient, type RedisClientType } from "redis";
+import { createLogger } from "@/lib/logger";
+
+const log = createLogger("Redis");
 
 type GlobalForRedis = {
   redis?: RedisClientType;
@@ -13,7 +16,7 @@ export const redis =
   });
 
 redis.on("error", (err) => {
-  console.error("Redis Client Error", err);
+  log.error("Erro no cliente Redis", { error: err });
 });
 
 if (process.env.NODE_ENV !== "production") {

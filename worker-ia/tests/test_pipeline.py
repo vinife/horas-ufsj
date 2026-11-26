@@ -10,9 +10,10 @@ from src.main import CertificateProcessor
 
 
 class FakeDb:
-    def __init__(self, certificate, approved=0):
+    def __init__(self, certificate, approved=0, hour_settings=None):
         self.certificate = certificate
         self.approved = approved
+        self.hour_settings = hour_settings
         self.saved = None
         self.failed = None
         self.processing = False
@@ -23,13 +24,16 @@ class FakeDb:
     async def set_processing_status(self, _id):
         self.processing = True
 
+    async def get_hour_settings(self):
+        return self.hour_settings
+
     async def get_approved_hours_by_type(self, *_):
         return self.approved
 
     async def save_ai_result(self, certificate_id, **kwargs):
         self.saved = {"id": certificate_id, **kwargs}
 
-    async def mark_failed(self, certificate_id, message):
+    async def mark_failed(self, certificate_id, message, job_id=None):
         self.failed = message
 
 
@@ -38,8 +42,9 @@ class FakeGemini:
         self.model_output = model_output
         self.context = None
 
-    async def analyze_certificate_file(self, file_bytes, mime_type, context):
+    async def analyze_certificate_file(self, file_bytes, mime_type, context, hour_rules=None):
         self.context = context
+        self.hour_rules = hour_rules
         return GeminiService._normalize(dict(self.model_output), context)
 
 
@@ -94,6 +99,27 @@ def test_complementar_approved_maps_to_prisma_columns():
     assert saved["raw"]["raw_text"].startswith("Certificado")
     assert saved["hour_type"] == "PARTICIPACAO_EVENTOS"
     assert result["status"] == "APPROVED"
+
+
+def test_admin_configured_caps_are_applied():
+    # Admin aumentou o limite por certificado de eventos para 40h e o total para 100h.
+    settings = {"types": {"PARTICIPACAO_EVENTOS": {"perCertificateCap": 40, "totalCap": 100}}}
+    db = FakeDb(CERT, approved=20, hour_settings=settings)
+    gemini = FakeGemini(
+        {
+            "certificate_type": "COMPLEMENTAR",
+            "complementar_hour_type": "PARTICIPACAO_EVENTOS",
+            "title": "Palestra",
+            "hours_on_document": 20,
+            "reasons": ["ok"],
+            "valid": True,
+            "confidence": 0.9,
+        }
+    )
+    run(make_processor(db, gemini))
+
+    assert db.saved["hours"] == 20
+    assert gemini.hour_rules["PARTICIPACAO_EVENTOS"].total_cap == 100
 
 
 def test_extensao_ignores_hour_type_and_flags_type_mismatch():

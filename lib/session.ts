@@ -9,7 +9,7 @@ export type SessionPayload = {
   sub: string;
   email?: string;
   name?: string;
-  provider: "google" | "institucional";
+  provider: "google" | "institucional" | "demo";
   role: "student" | "admin";
   permissions?: AdminPermissions;
 };
@@ -56,14 +56,17 @@ export async function refreshSession(
 }
 
 // Adicionar em lib/session.ts
-export async function updateSession(request: NextRequest) {
+export async function updateSession(
+  request: NextRequest,
+  init?: Parameters<typeof NextResponse.next>[0],
+) {
   const sessionId = request.cookies.get("session")?.value;
 
-  if (!sessionId) return NextResponse.next(); // Não tem sessão, segue vida
+  if (!sessionId) return NextResponse.next(init); // Não tem sessão, segue vida
 
   const payload = await getSession(sessionId);
   if (!payload) {
-    const res = NextResponse.next();
+    const res = NextResponse.next(init);
     res.cookies.set({
       name: "session",
       value: "",
@@ -77,7 +80,7 @@ export async function updateSession(request: NextRequest) {
     (await refreshSession(sessionId)) ??
     new Date(Date.now() + SESSION_TTL_SECONDS * 1000);
 
-  const res = NextResponse.next();
+  const res = NextResponse.next(init);
   res.cookies.set({
     name: "session",
     value: sessionId,

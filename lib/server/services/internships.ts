@@ -1,10 +1,13 @@
 import "server-only";
 
+import { audit, auditOperation } from "@/lib/audit/audit";
+import { diffChanges } from "@/lib/audit/diff";
 import { db } from "@/lib/db";
 import { getDriveClient } from "@/lib/drive";
 import { notifyHourMilestones } from "@/lib/email/hour-milestones";
-import { enqueueEmail } from "@/lib/email/queue";
+import { enqueueMail } from "@/lib/email/queue";
 import { studentStatusUpdateEmail } from "@/lib/email/templates";
+import { getTemplateContent } from "@/lib/email/template-content";
 import {
   canComplete,
   canTerminateEarly,
@@ -44,6 +47,9 @@ import {
   toInternshipPayload,
 } from "../data/internships";
 import { conflict, DomainError, notFound, unprocessable } from "../errors";
+import { createLogger } from "@/lib/logger";
+
+const log = createLogger("Internship");
 
 function getSessionFolderName(session: SessionPayload) {
   return getStudentFolderName({
@@ -64,8 +70,8 @@ async function sendInternshipEmail(
     itemLabel: "Estágio",
     statusHeadline,
     message,
-  });
-  await enqueueEmail({ to: user.email, subject, html });
+  }, await getTemplateContent("studentStatus"));
+  await enqueueMail({ to: user.email, subject, html });
 }
 
 // ---------------------------------------------------------------------------
@@ -128,6 +134,13 @@ export async function createInternship(session: SessionPayload, file: File) {
           },
         },
       } satisfies Prisma.InternshipSubmissionUncheckedCreateInput,
+    });
+
+    await audit(tx, {
+      action: "internship.create",
+      entityType: "Internship",
+      entityId: internship.id,
+      metadata: { studentId: session.sub, kind: "INITIAL" },
     });
 
     return tx.internship.findUniqueOrThrow({
@@ -200,6 +213,14 @@ export async function resubmitInternship(session: SessionPayload, file: File) {
         } satisfies Prisma.InternshipSubmissionUncheckedCreateInput,
       });
 
+      await audit(tx, {
+        action: "internship.resubmit",
+        entityType: "Internship",
+        entityId: internship.id,
+        changes: diffChanges({ status: internship.status }, { status: "PENDING" }),
+        metadata: { studentId: session.sub, kind: "EXTENSION" },
+      });
+
       return tx.internship.update({
         where: { id: internship.id },
         data: { status: "PENDING", feedback: null },
@@ -217,9 +238,7 @@ export async function resubmitInternship(session: SessionPayload, file: File) {
     .find((submission) => submission.status !== "APPROVED");
 
   if (!openSubmission) {
-    console.error(
-      `[Internship] Nenhuma submissão em aberto para o estágio ${internship.id}.`,
-    );
+    log.error("Nenhuma submissão em aberto para o estágio", { internshipId: internship.id });
     throw new DomainError(
       "Não foi possível localizar a submissão em análise.",
       500,
@@ -263,6 +282,14 @@ export async function resubmitInternship(session: SessionPayload, file: File) {
           },
         },
       },
+    });
+
+    await audit(tx, {
+      action: "internship.resubmit",
+      entityType: "Internship",
+      entityId: internship.id,
+      changes: diffChanges({ status: internship.status }, { status: "PENDING" }),
+      metadata: { studentId: session.sub, kind: openSubmission.kind, submissionId: openSubmission.id, version },
     });
 
     return tx.internship.update({
@@ -312,14 +339,23 @@ export async function uploadInternshipDocument(
     file.name,
   );
 
-  const created = await db.internshipDocument.create({
-    data: {
-      internshipId: internship.id,
-      kind,
-      fileUrl,
-      fileId,
-      status: "PENDING",
-    } satisfies Prisma.InternshipDocumentUncheckedCreateInput,
+  const created = await db.$transaction(async (tx) => {
+    const document = await tx.internshipDocument.create({
+      data: {
+        internshipId: internship.id,
+        kind,
+        fileUrl,
+        fileId,
+        status: "PENDING",
+      } satisfies Prisma.InternshipDocumentUncheckedCreateInput,
+    });
+    await audit(tx, {
+      action: "internship.document.upload",
+      entityType: "Internship",
+      entityId: internship.id,
+      metadata: { studentId: session.sub, documentId: document.id, kind },
+    });
+    return document;
   });
 
   return toDocumentPayload(created);
@@ -427,6 +463,24 @@ export async function reviewInternshipSubmission(
           feedback: null,
         },
       }),
+      auditOperation(db, {
+        action: "internship.submission.review",
+        entityType: "Internship",
+        entityId: internship.id,
+        changes: diffChanges(
+          internship,
+          {
+            status: "ACTIVE",
+            company: input.company,
+            supervisor: input.supervisor,
+            start: nextInternshipStart,
+            end: input.end,
+            feedback: null,
+          },
+          { fields: ["status", "company", "supervisor", "start", "end", "feedback"] },
+        ),
+        metadata: { decision: "allow", submissionId: submission.id, kind: submission.kind, studentId: internship.userId },
+      }),
     ]);
   } else {
     const nextInternshipStatus: InternshipStatus =
@@ -445,6 +499,17 @@ export async function reviewInternshipSubmission(
         where: { id: internship.id },
         data: { status: nextInternshipStatus, feedback: input.commentary },
       }),
+      auditOperation(db, {
+        action: "internship.submission.review",
+        entityType: "Internship",
+        entityId: internship.id,
+        changes: diffChanges(
+          internship,
+          { status: nextInternshipStatus, feedback: input.commentary },
+          { fields: ["status", "feedback"] },
+        ),
+        metadata: { decision: "deny", submissionId: submission.id, kind: submission.kind, studentId: internship.userId },
+      }),
     ]);
   }
 
@@ -460,10 +525,10 @@ export async function reviewInternshipSubmission(
     updated.user,
     input.decision === "allow"
       ? `${kindLabel} assinado`
-      : `${kindLabel} rejeitado`,
+      : `${kindLabel} recusado`,
     input.decision === "allow"
       ? `Seu ${kindLabel.toLowerCase()} foi assinado pela coordenação e já está disponível no sistema. O estágio está ativo.`
-      : `Seu ${kindLabel.toLowerCase()} foi rejeitado. Motivo: ${input.commentary}. Corrija e reenvie o arquivo pelo sistema.`,
+      : `Seu ${kindLabel.toLowerCase()} foi recusado. Motivo: ${input.commentary}. Corrija e reenvie o arquivo pelo sistema.`,
   );
 
   return toAdminInternshipRow(updated);
@@ -471,9 +536,9 @@ export async function reviewInternshipSubmission(
 
 const DOCUMENT_KIND_LABELS: Record<InternshipDocumentKind, string> = {
   PARTIAL_REPORT: "Relatório parcial",
-  COMPLETION_TERM: "Termo de Realização do Estágio",
+  COMPLETION_TERM: "Termo de realização do estágio",
   FINAL_REPORT: "Relatório final",
-  TERMINATION_TERM: "Termo de Rescisão",
+  TERMINATION_TERM: "Termo de rescisão",
 };
 
 export async function reviewInternshipDocument(
@@ -492,11 +557,22 @@ export async function reviewInternshipDocument(
   const approving = input.decision === "allow";
   const commentary = input.commentary?.trim() || null;
 
-  await db.internshipDocument.update({
-    where: { id: document.id },
-    data: approving
-      ? { status: "APPROVED", reviewedAt: new Date(), feedback: null }
-      : { status: "REJECTED", reviewedAt: new Date(), feedback: commentary },
+  await db.$transaction(async (tx) => {
+    const reviewed = await tx.internshipDocument.update({
+      where: { id: document.id },
+      data: approving
+        ? { status: "APPROVED", reviewedAt: new Date(), feedback: null }
+        : { status: "REJECTED", reviewedAt: new Date(), feedback: commentary },
+    });
+    await audit(tx, {
+      action: "internship.document.review",
+      entityType: "Internship",
+      entityId: internshipId,
+      changes: diffChanges(document, reviewed ?? { status: approving ? "APPROVED" : "REJECTED", feedback: commentary }, {
+        fields: ["status", "feedback"],
+      }),
+      metadata: { decision: input.decision, documentId: document.id, kind: document.kind },
+    });
   });
 
   const updated = await db.internship.findUnique({
@@ -508,10 +584,10 @@ export async function reviewInternshipDocument(
   const kindLabel = DOCUMENT_KIND_LABELS[document.kind];
   await sendInternshipEmail(
     updated.user,
-    approving ? `${kindLabel} aprovado` : `${kindLabel} rejeitado`,
+    approving ? `${kindLabel} aprovado` : `${kindLabel} recusado`,
     approving
       ? `Seu ${kindLabel.toLowerCase()} foi aprovado.`
-      : `Seu ${kindLabel.toLowerCase()} foi rejeitado. Motivo: ${commentary ?? "não informado"}.`,
+      : `Seu ${kindLabel.toLowerCase()} foi recusado. Motivo: ${commentary ?? "não informado"}.`,
   );
 
   return toAdminInternshipRow(updated);
@@ -519,9 +595,9 @@ export async function reviewInternshipDocument(
 
 const CHECKLIST_LABELS: Record<InternshipRuleDocumentKind, string> = {
   PARTIAL_REPORT: "Relatórios parciais",
-  COMPLETION_TERM: "Termo de Realização do Estágio",
+  COMPLETION_TERM: "Termo de realização do estágio",
   FINAL_REPORT: "Relatório final",
-  TERMINATION_TERM: "Termo de Rescisão",
+  TERMINATION_TERM: "Termo de rescisão",
 };
 
 /**
@@ -592,20 +668,34 @@ export async function setInternshipHours(internshipId: string, hours: number) {
 
   const file = await resolveInternshipHoursFile(internship.id);
 
-  await db.certificate.upsert({
+  const previous = await db.certificate.findUnique({
     where: { internshipId: internship.id },
-    update: { hours, fileUrl: file.fileUrl, fileId: file.fileId },
-    create: {
-      userId: internship.userId,
-      internshipId: internship.id,
-      title: `Horas de estágio — ${internship.company ?? "empresa não informada"}`,
-      certificatetype: "COMPLEMENTAR",
-      status: "APPROVED",
-      hours,
-      complementarHourType: null,
-      fileUrl: file.fileUrl,
-      fileId: file.fileId,
-    },
+    select: { id: true, hours: true },
+  });
+
+  await db.$transaction(async (tx) => {
+    const certificate = await tx.certificate.upsert({
+      where: { internshipId: internship.id },
+      update: { hours, fileUrl: file.fileUrl, fileId: file.fileId },
+      create: {
+        userId: internship.userId,
+        internshipId: internship.id,
+        title: `Horas de estágio — ${internship.company ?? "empresa não informada"}`,
+        certificatetype: "COMPLEMENTAR",
+        status: "APPROVED",
+        hours,
+        complementarHourType: null,
+        fileUrl: file.fileUrl,
+        fileId: file.fileId,
+      },
+    });
+    await audit(tx, {
+      action: "internship.hours.update",
+      entityType: "Internship",
+      entityId: internship.id,
+      changes: diffChanges({ hours: previous?.hours ?? null }, { hours }),
+      metadata: { certificateId: certificate?.id ?? previous?.id ?? null, studentId: internship.userId },
+    });
   });
 
   const updated = await db.internship.findUnique({
@@ -652,10 +742,20 @@ export async function finalizeInternship(
     );
   }
 
-  const updated = await db.internship.update({
-    where: { id: internship.id },
-    data: { status: input.status, finalizedAt: new Date() },
-    include: adminInternshipInclude,
+  const updated = await db.$transaction(async (tx) => {
+    const result = await tx.internship.update({
+      where: { id: internship.id },
+      data: { status: input.status, finalizedAt: new Date() },
+      include: adminInternshipInclude,
+    });
+    await audit(tx, {
+      action: "internship.finalize",
+      entityType: "Internship",
+      entityId: internship.id,
+      changes: diffChanges({ status: internship.status }, { status: input.status }),
+      metadata: { studentId: internship.userId },
+    });
+    return result;
   });
 
   const statusLabel =

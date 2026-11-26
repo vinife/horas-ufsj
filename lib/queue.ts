@@ -1,16 +1,15 @@
 import { Queue } from "bullmq";
+import { redisConnection } from "@/lib/redis-connection";
+import { createLogger } from "@/lib/logger";
+
+const log = createLogger("Queue");
 
 // Nome da fila principal (deve bater exatamente com o que o Python escuta)
 const QUEUE_NAME = "certificados";
 
 // Instancia a Fila do BullMQ globalmente para não recriar conexões em Serverless/Fastify
 export const certificadoQueue = new Queue(QUEUE_NAME, {
-  connection: {
-    host: process.env.REDIS_HOST || "localhost",
-    port: parseInt(process.env.REDIS_PORT || "6379"),
-    // Caso use senha no Docker do Redis:
-    // password: process.env.REDIS_PASSWORD
-  },
+  connection: redisConnection,
   defaultJobOptions: {
     attempts: 3, // Se falhar no Python (Ex: timeout do Gemini), tenta mais 2 vezes automaticamente
     backoff: {
@@ -23,22 +22,23 @@ export const certificadoQueue = new Queue(QUEUE_NAME, {
 });
 
 /**
- * Função enxuta para adicionar o certificado à esteira do BullMQ
+ * Adiciona o certificado à esteira do BullMQ. Retorna `false` (sem lançar)
+ * quando o Redis não aceita o job — quem chama decide como registrar a falha.
  */
-export async function enqueueCertificate(certificadoId: string) {
+export async function enqueueCertificate(
+  certificadoId: string,
+): Promise<boolean> {
   try {
-    // No BullMQ, adicionamos um "Nome de Ação" (ex: 'validar-ia') e o Payload de dados (um objeto)
+    // Nome da ação ('validar-ia') + payload esperado pelo worker-ia
     const job = await certificadoQueue.add("validar-ia", {
       certificate_id: certificadoId,
     });
 
-    console.log(
-      `[BullMQ] Job ${job.id} para o Certificado ${certificadoId} criado com sucesso.`,
-    );
-    return job;
+    log.info("Certificado enfileirado para a pré-análise", { jobId: job.id, certificateId: certificadoId });
+    return true;
   } catch (error) {
-    console.error("Erro ao injetar job no BullMQ:", error);
-    throw error;
+    log.error("Falha ao enfileirar certificado", { certificateId: certificadoId, error });
+    return false;
   }
 }
 

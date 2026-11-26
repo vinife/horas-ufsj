@@ -36,6 +36,7 @@ export const managedUserSelect = {
   canManageExtensao: true,
   canManageEstagio: true,
   canManageUsers: true,
+  canViewAuditLog: true,
 } satisfies Prisma.UserSelect;
 
 export function toManagedUser(

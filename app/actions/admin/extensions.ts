@@ -23,7 +23,7 @@ import type { z } from "zod";
 export async function getAdminExtensionsAction(): Promise<
   ActionResult<{ students: AdminExtensionStudentRow[] }>
 > {
-  return runAction(async () => {
+  return runAction("getAdminExtensionsAction", async () => {
     await requireAdmin("canManageExtensao");
     return listAdminExtensions();
   });
@@ -33,7 +33,7 @@ export async function reviewExtensionProjectAction(
   projectId: string,
   input: z.input<typeof reviewExtensionProjectSchema>,
 ): Promise<ActionResult<AdminExtensionProjectPayload>> {
-  return runAction(async () => {
+  return runAction("reviewExtensionProjectAction", async () => {
     await requireAdmin("canManageExtensao");
     const id = parseOrThrow(idSchema, projectId, "Parâmetros de rota inválidos.");
     const body = parseOrThrow(reviewExtensionProjectSchema, input);
@@ -45,7 +45,7 @@ export async function reviewExtensionCertificateAction(
   projectId: string,
   input: z.input<typeof reviewExtensionCertificateSchema>,
 ): Promise<ActionResult<AdminExtensionProjectPayload>> {
-  return runAction(async () => {
+  return runAction("reviewExtensionCertificateAction", async () => {
     await requireAdmin("canManageExtensao");
     const id = parseOrThrow(idSchema, projectId, "Parâmetros de rota inválidos.");
     const body = parseOrThrow(reviewExtensionCertificateSchema, input);

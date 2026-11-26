@@ -1,9 +1,10 @@
 import "server-only";
 
 import {
-  COMPLEMENTAR_HOUR_TYPE_CAPS,
   COMPLEMENTAR_HOUR_TYPE_LABELS,
 } from "@/lib/constants/complementar-hour-types";
+import { audit } from "@/lib/audit/audit";
+import { diffChanges } from "@/lib/audit/diff";
 import { db } from "@/lib/db";
 import {
   ensureChildFolder,
@@ -14,18 +15,23 @@ import {
   removeFileFromDrive,
 } from "@/lib/drive";
 import { notifyHourMilestones } from "@/lib/email/hour-milestones";
-import { enqueueEmail } from "@/lib/email/queue";
+import { enqueueMail } from "@/lib/email/queue";
 import { studentStatusUpdateEmail } from "@/lib/email/templates";
+import { getTemplateContent } from "@/lib/email/template-content";
 import { enqueueCertificate } from "@/lib/queue";
 import type {
   ReviewCertificateInput,
   UploadFormInput,
 } from "@/lib/schemas/upload.schema";
 import type { SessionPayload } from "@/lib/session";
-import type { Prisma } from "@prisma/client";
+import type { CertificateSource, Prisma } from "@prisma/client";
 import { Readable } from "node:stream";
 import { getComplementarHoursLimit } from "../data/uploads";
+import { getSetting } from "@/lib/settings/server";
 import { DomainError, notFound, unprocessable } from "../errors";
+import { createLogger } from "@/lib/logger";
+
+const log = createLogger("Uploads");
 
 const CERTIFICATE_TYPE = "COMPLEMENTAR" as const;
 const DRIVE_TYPE_FOLDER = "Complementar";
@@ -38,9 +44,7 @@ export async function enqueueCertificateOrFlag(certificateId: string) {
   const enqueued = await enqueueCertificate(certificateId);
   if (enqueued) return;
 
-  console.error(
-    `[Queue Error] Falha ao enfileirar certificado ${certificateId}. Atualizando banco.`,
-  );
+  log.error("Falha ao enfileirar certificado; pré-análise marcada como falha", { certificateId });
   await db.certificate.update({
     where: { id: certificateId },
     data: { aiStatus: "FAILED", aiFeedback: QUEUE_FAILURE_FEEDBACK },
@@ -54,11 +58,46 @@ export async function createStudentUpload(
   const { file } = input;
   const title = input.title?.trim() || file.name.replace(/\.[^.]+$/, "");
   const hours = input.hours ?? 1;
-
-  if (!title) throw new DomainError("Missing title");
   if (!Number.isInteger(hours) || hours <= 0) {
     throw new DomainError("Invalid hours");
   }
+
+  const created = await createComplementarCertificate({
+    userId: session.sub,
+    folderName: session.name ?? session.email?.split("@")[0] ?? session.sub,
+    title,
+    fileName: file.name,
+    mimeType: file.type,
+    buffer: Buffer.from(await file.arrayBuffer()),
+    source: "UPLOAD",
+  });
+
+  await enqueueCertificateOrFlag(created.id);
+
+  return created;
+}
+
+export type CreateComplementarCertificateInput = {
+  userId: string;
+  /** Nome da pasta do aluno no Drive */
+  folderName: string;
+  title: string;
+  fileName: string;
+  mimeType: string;
+  buffer: Buffer;
+  source: CertificateSource;
+};
+
+/**
+ * Cria um certificado de horas complementares: confere o limite do aluno,
+ * salva o arquivo no Drive e grava o Certificate. Não enfileira para a IA —
+ * cada origem (tela ou e-mail) decide como tratar falha no enfileiramento.
+ */
+export async function createComplementarCertificate(
+  input: CreateComplementarCertificateInput,
+) {
+  const title = input.title.trim();
+  if (!title) throw new DomainError("Missing title");
 
   const hoursLimit = await getComplementarHoursLimit();
   if (!Number.isInteger(hoursLimit) || hoursLimit <= 0) {
@@ -67,7 +106,7 @@ export async function createStudentUpload(
 
   const usage = await db.certificate.aggregate({
     where: {
-      userId: session.sub,
+      userId: input.userId,
       certificatetype: CERTIFICATE_TYPE,
       status: { not: "REJECTED" },
     },
@@ -82,21 +121,18 @@ export async function createStudentUpload(
   }
 
   const drive = await getDriveClient();
-  const folderName =
-    session.name ?? session.email?.split("@")[0] ?? session.sub;
-  const studentFolder = await ensureStudentFolder(drive, folderName);
+  const studentFolder = await ensureStudentFolder(drive, input.folderName);
   const typeFolder = await ensureChildFolder(
     drive,
     studentFolder,
     DRIVE_TYPE_FOLDER,
   );
 
-  const buffer = Buffer.from(await file.arrayBuffer());
   const uploaded = await drive.files.create({
-    requestBody: { name: file.name, parents: [typeFolder.id] },
+    requestBody: { name: input.fileName, parents: [typeFolder.id] },
     media: {
-      mimeType: file.type || "application/octet-stream",
-      body: Readable.from(buffer),
+      mimeType: input.mimeType || "application/octet-stream",
+      body: Readable.from(input.buffer),
     },
     supportsAllDrives: true,
     fields: "id, webViewLink",
@@ -104,34 +140,40 @@ export async function createStudentUpload(
 
   // O arquivo não é tornado público (a política do Workspace da UFSJ bloqueia
   // isso em Shared Drives); ele é servido por app/api/files/certificate/[id].
-  const created = await db.certificate.create({
-    data: {
-      title,
-      certificatetype: CERTIFICATE_TYPE,
-      fileUrl: uploaded.data.webViewLink ?? "",
-      fileId: uploaded.data.id ?? "",
-      status: "PENDING",
-      userId: session.sub,
-    } satisfies Prisma.CertificateUncheckedCreateInput,
-    select: {
-      id: true,
-      title: true,
-      hours: true,
-      status: true,
-      fileUrl: true,
-      createdAt: true,
-    },
+  return db.$transaction(async (tx) => {
+    const created = await tx.certificate.create({
+      data: {
+        title,
+        certificatetype: CERTIFICATE_TYPE,
+        fileUrl: uploaded.data.webViewLink ?? "",
+        fileId: uploaded.data.id ?? "",
+        status: "PENDING",
+        source: input.source,
+        userId: input.userId,
+      } satisfies Prisma.CertificateUncheckedCreateInput,
+      select: {
+        id: true,
+        title: true,
+        hours: true,
+        status: true,
+        fileUrl: true,
+        createdAt: true,
+      },
+    });
+    await audit(tx, {
+      action: "certificate.create",
+      entityType: "Certificate",
+      entityId: created.id,
+      metadata: { type: CERTIFICATE_TYPE, source: input.source, studentId: input.userId, title },
+    });
+    return created;
   });
-
-  await enqueueCertificateOrFlag(created.id);
-
-  return created;
 }
 
 export async function deleteStudentUpload(userId: string, certificateId: string) {
   const certificate = await db.certificate.findFirst({
     where: { id: certificateId, userId, certificatetype: CERTIFICATE_TYPE },
-    select: { id: true, fileId: true, fileUrl: true, status: true },
+    select: { id: true, fileId: true, fileUrl: true, status: true, title: true },
   });
 
   if (!certificate) throw notFound("Arquivo não encontrado.");
@@ -156,7 +198,15 @@ export async function deleteStudentUpload(userId: string, certificateId: string)
     );
   }
 
-  await db.certificate.delete({ where: { id: certificate.id } });
+  await db.$transaction(async (tx) => {
+    await tx.certificate.delete({ where: { id: certificate.id } });
+    await audit(tx, {
+      action: "certificate.delete",
+      entityType: "Certificate",
+      entityId: certificate.id,
+      metadata: { type: CERTIFICATE_TYPE, studentId: userId, title: certificate.title, status: certificate.status },
+    });
+  });
 }
 
 export async function reviewComplementarCertificate(
@@ -173,6 +223,10 @@ export async function reviewComplementarCertificate(
       id: true,
       userId: true,
       title: true,
+      status: true,
+      hours: true,
+      feedback: true,
+      complementarHourType: true,
       user: { select: { email: true, name: true } },
     },
   });
@@ -188,7 +242,7 @@ export async function reviewComplementarCertificate(
       );
     }
 
-    const cap = COMPLEMENTAR_HOUR_TYPE_CAPS[input.complementarHourType];
+    const cap = (await getSetting("hours")).types[input.complementarHourType].totalCap;
     if (cap !== null) {
       const usage = await db.certificate.aggregate({
         where: {
@@ -209,21 +263,31 @@ export async function reviewComplementarCertificate(
     }
   }
 
-  const updated = await db.certificate.update({
-    where: { id: current.id },
-    data: {
-      status: approving ? "APPROVED" : "REJECTED",
-      hours: input.hours,
-      feedback: approving ? null : (input.commentary?.trim() ?? null),
-      ...(approving ? { complementarHourType: input.complementarHourType } : {}),
-    },
-    select: {
-      id: true,
-      status: true,
-      hours: true,
-      feedback: true,
-      complementarHourType: true,
-    },
+  const updated = await db.$transaction(async (tx) => {
+    const result = await tx.certificate.update({
+      where: { id: current.id },
+      data: {
+        status: approving ? "APPROVED" : "REJECTED",
+        hours: input.hours,
+        feedback: approving ? null : (input.commentary?.trim() ?? null),
+        ...(approving ? { complementarHourType: input.complementarHourType } : {}),
+      },
+      select: {
+        id: true,
+        status: true,
+        hours: true,
+        feedback: true,
+        complementarHourType: true,
+      },
+    });
+    await audit(tx, {
+      action: "certificate.review",
+      entityType: "Certificate",
+      entityId: current.id,
+      changes: diffChanges(current, result, { fields: ["status", "hours", "feedback", "complementarHourType"] }),
+      metadata: { type: CERTIFICATE_TYPE, decision: input.decision, studentId: current.userId },
+    });
+    return result;
   });
 
   if (current.user.email) {
@@ -232,12 +296,12 @@ export async function reviewComplementarCertificate(
       itemLabel: `Complementar: ${current.title}`,
       statusHeadline: approving
         ? "Certificado aprovado"
-        : "Certificado rejeitado",
+        : "Certificado recusado",
       message: approving
         ? `Seu certificado "${current.title}" foi aprovado com ${input.hours}h.`
-        : `Seu certificado "${current.title}" foi rejeitado. Motivo: ${updated.feedback ?? "não informado"}.`,
-    });
-    await enqueueEmail({ to: current.user.email, subject, html });
+        : `Seu certificado "${current.title}" foi recusado. Motivo: ${updated.feedback ?? "não informado"}.`,
+    }, await getTemplateContent("studentStatus"));
+    await enqueueMail({ to: current.user.email, subject, html });
   }
 
   if (approving) {

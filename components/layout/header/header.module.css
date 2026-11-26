@@ -1,118 +1,88 @@
-/* ── avatar (bolinha) ── */
-.avatar {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 9999px;
-  border: 1px solid var(--border);
-  background-color: var(--muted);
-  color: var(--muted-foreground);
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 1;
-  overflow: hidden;
-  transition:
-    width 220ms cubic-bezier(0.4, 0, 0.2, 1),
-    height 220ms cubic-bezier(0.4, 0, 0.2, 1),
-    opacity 180ms ease-in;
-}
+/*
+ * Abas do header.
+ *
+ * Desktop (`full`): só o rótulo, largura mínima de 7rem.
+ * Compacto/mobile: a aba ativa mostra o rótulo e as inativas uma abreviação,
+ * todas no mesmo retângulo arredondado. Ao trocar de aba, o texto que sai
+ * encolhe e o que entra expande ao mesmo tempo ("morph"), animando a coluna
+ * de um grid de 0fr a 1fr — interpolável sem medir nada em JS.
+ *
+ * Este módulo fica fora de @layer, então vence as utilities do Tailwind do
+ * TabsTrigger (flex-1, px-2, transition-all…) sem precisar de `!`.
+ */
 
-.avatarInactive {
-  width: 1.5rem;
-  height: 1.5rem;
-  opacity: 1;
-}
-
-.avatarActive {
-  width: 0;
-  height: 0;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.label:not(#x) {
-  white-space: nowrap;
-  overflow: hidden;
-  transition:
-    max-width 280ms cubic-bezier(0.4, 0, 0.2, 1),
-    opacity 200ms ease-out;
-}
-
-.labelInactive:not(#x) {
-  max-width: 0;
-  opacity: 0;
-}
-
-.labelActive:not(#x) {
-  max-width: max-content;
-  opacity: 1;
-  transition-delay: 60ms; /* espera avatar sumir */
+.list {
+  --tab-ease: var(--ease-out-soft);
+  --tab-duration: 300ms;
 }
 
 .trigger {
-  /* base compartilhada */
   position: relative;
   display: flex;
+  flex: none;
   align-items: center;
-  gap: 0.5rem;
+  justify-content: center;
+  /* Sem gap: o texto colapsado (0px) não pode deixar um espaço ao lado. */
+  gap: 0;
+  min-width: 0;
   min-height: 2.5rem;
+  padding-inline: 0.75rem;
   border-radius: var(--radius-md);
+  transition:
+    background-color 200ms ease,
+    box-shadow 200ms ease,
+    border-color 200ms ease,
+    color 200ms ease;
 }
 
-.triggerActive:not(#x) {
-  flex: none;
+/* Mobile: um pouco mais justo para caber o rótulo ativo. */
+.tight .trigger {
+  padding-inline: 0.625rem;
+}
+
+@media (max-width: 359px) {
+  .tight .trigger {
+    padding-inline: 0.5rem;
+    font-size: 0.75rem;
+  }
+}
+
+/* ── morph entre abreviação e rótulo ── */
+.morph {
+  display: grid;
+  grid-template-columns: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-columns var(--tab-duration) var(--tab-ease),
+    opacity 120ms ease;
+}
+
+.morph > span {
   min-width: 0;
-  width: auto;
-  padding-left: 1.1rem;
-  padding-right: 1.1rem;
+  overflow: hidden;
+  white-space: nowrap;
 }
 
-.triggerInactive:not(#x) {
-  flex: none;
-  width: 2.5rem;
-  min-width: 0;
-  padding-left: 0.375rem;
-  padding-right: 0.375rem;
-  justify-content: center;
-}
-
-/* ── full (non-compact) tabs ── */
-.tabsFull {
-}
-
-.tabsFull .avatar {
-  display: none;
-}
-
-.tabsFull .label:not(#x),
-.tabsFull .labelInactive:not(#x),
-.tabsFull .labelActive:not(#x) {
-  max-width: max-content;
-  width: max-content;
+.morphOpen {
+  grid-template-columns: 1fr;
   opacity: 1;
-  transition: none;
-  overflow: visible;
+  /* O texto que entra aparece depois de a coluna abrir espaço. */
+  transition:
+    grid-template-columns var(--tab-duration) var(--tab-ease),
+    opacity 200ms ease 100ms;
 }
 
-.tabsFull .triggerActive:not(#x),
-.tabsFull .triggerInactive:not(#x) {
-  width: max-content; /* cresce com o conteúdo */
-  max-width: none;
-  min-width: -webkit-fill-available;
+/* ── desktop (rótulos completos) ── */
+.full .trigger {
   min-width: 7rem;
-  min-height: 2.5rem;
-  padding-left: 1.1rem;
-  padding-right: 1.1rem;
-  width: auto;
-  justify-content: center;
-  overflow: visible;
+  padding-inline: 1.1rem;
 }
 
 /* ── acessibilidade ── */
 @media (prefers-reduced-motion: reduce) {
-  .avatar,
-  .label {
+  .trigger,
+  .morph,
+  .morphOpen {
     transition: none;
   }
 }

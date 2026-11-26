@@ -1,5 +1,6 @@
 "use client";
 
+import { EntityHistory } from "@/components/features/auditoria/entity-history";
 import * as React from "react";
 import { Button } from "@/components/ds/button";
 import { RoleBadge } from "@/components/ds/badges/role-badge";
@@ -33,6 +34,7 @@ type UserDialogProps = {
     canManageExtensao?: boolean;
     canManageEstagio?: boolean;
     canManageUsers?: boolean;
+    canViewAuditLog?: boolean;
   }) => Promise<void>;
 };
 
@@ -49,6 +51,7 @@ export function UserDialog({
   const [canManageExtensao, setCanManageExtensao] = React.useState(false);
   const [canManageEstagio, setCanManageEstagio] = React.useState(false);
   const [canManageUsers, setCanManageUsers] = React.useState(false);
+  const [canViewAuditLog, setCanViewAuditLog] = React.useState(false);
 
   React.useEffect(() => {
     if (!open || !user) return;
@@ -57,6 +60,7 @@ export function UserDialog({
     setCanManageExtensao(user.permissions.canManageExtensao);
     setCanManageEstagio(user.permissions.canManageEstagio);
     setCanManageUsers(user.permissions.canManageUsers);
+    setCanViewAuditLog(user.permissions.canViewAuditLog);
   }, [open, user]);
 
   const isAdmin = user?.role === "ADMIN";
@@ -70,6 +74,7 @@ export function UserDialog({
       if (key === "canManageExtensao") return canManageExtensao;
       if (key === "canManageEstagio") return canManageEstagio;
       if (key === "canManageUsers") return canManageUsers;
+      if (key === "canViewAuditLog") return canViewAuditLog;
       return false;
     });
   }, [
@@ -78,6 +83,7 @@ export function UserDialog({
     canManageExtensao,
     canManageEstagio,
     canManageUsers,
+    canViewAuditLog,
   ]);
 
   const handleSave = async () => {
@@ -93,6 +99,7 @@ export function UserDialog({
             canManageExtensao,
             canManageEstagio,
             canManageUsers,
+            canViewAuditLog,
           }
         : {}),
     });
@@ -100,25 +107,24 @@ export function UserDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
+      <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
-          <DialogTitle>Gerenciar usuário</DialogTitle>
+          <DialogTitle>{user?.name ?? "Gerenciar usuário"}</DialogTitle>
           <DialogDescription>
-            Atualize permissões de admins e bloqueie/desbloqueie acesso.
+            {user?.email ??
+              "Defina o acesso e as permissões deste usuário."}
           </DialogDescription>
         </DialogHeader>
 
         {!user ? null : (
-          <div className="space-y-5">
-            <div className="rounded-lg border p-4">
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-3">
               <div className="flex flex-wrap items-center gap-2">
-                <p className="font-medium">{user.name ?? "Usuário"}</p>
                 <RoleBadge role={user.role} />
                 <AccessStatusBadge status={status} />
               </div>
-              <p className="mt-1 text-sm text-muted-foreground">{user.email}</p>
               {isAdmin ? (
-                <div className="mt-3 flex flex-wrap items-center gap-1">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-xs text-muted-foreground">
                     Permissões:
                   </span>
@@ -137,10 +143,10 @@ export function UserDialog({
 
             <div className="rounded-lg border p-4">
               <div className="flex items-center justify-between gap-3">
-                <div>
-                  <p className="text-sm font-medium">Conta bloqueada</p>
+                <div className="flex flex-col gap-0.5">
+                  <h3 className="text-sm font-medium">Bloquear acesso</h3>
                   <p className="text-xs text-muted-foreground">
-                    Usuários bloqueados ficam com acesso negado ao sistema.
+                    A pessoa não consegue mais entrar no sistema.
                   </p>
                 </div>
                 <Switch
@@ -155,16 +161,16 @@ export function UserDialog({
             </div>
 
             {isAdmin ? (
-              <div className="rounded-lg border p-4 space-y-4">
-                <p className="text-sm font-medium">
+              <div className="flex flex-col gap-4 rounded-lg border p-4">
+                <h3 className="text-sm font-medium">
                   Permissões do administrador
-                </p>
+                </h3>
 
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <p className="text-sm">Gerenciar Complementar</p>
+                    <p className="text-sm">Atividades complementares</p>
                     <p className="text-xs text-muted-foreground">
-                      Libera a aba e os cards de Complementar.
+                      Avalia os certificados de atividades complementares.
                     </p>
                   </div>
                   <Switch
@@ -177,9 +183,9 @@ export function UserDialog({
 
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <p className="text-sm">Gerenciar Extensão</p>
+                    <p className="text-sm">Extensão</p>
                     <p className="text-xs text-muted-foreground">
-                      Libera a aba e os cards de Extensão.
+                      Avalia projetos e certificados de extensão.
                     </p>
                   </div>
                   <Switch
@@ -192,9 +198,9 @@ export function UserDialog({
 
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <p className="text-sm">Gerenciar Estágio</p>
+                    <p className="text-sm">Estágio</p>
                     <p className="text-xs text-muted-foreground">
-                      Libera a aba e os cards de Estágio.
+                      Acompanha e assina os termos de estágio.
                     </p>
                   </div>
                   <Switch
@@ -207,9 +213,9 @@ export function UserDialog({
 
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <p className="text-sm">Gerenciar Usuários</p>
+                    <p className="text-sm">Usuários</p>
                     <p className="text-xs text-muted-foreground">
-                      Permite aprovar, bloquear e editar outros usuários.
+                      Aprova acessos e define as permissões de outros usuários.
                     </p>
                   </div>
                   <Switch
@@ -219,10 +225,27 @@ export function UserDialog({
                     aria-label="Permissão de usuários"
                   />
                 </div>
+
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm">Auditoria</p>
+                    <p className="text-xs text-muted-foreground">
+                      Consulta o histórico de quem fez o quê no sistema (somente leitura).
+                    </p>
+                  </div>
+                  <Switch
+                    checked={canViewAuditLog}
+                    onCheckedChange={setCanViewAuditLog}
+                    disabled={isSaving || status === "REJECTED"}
+                    aria-label="Permissão de auditoria"
+                  />
+                </div>
               </div>
             ) : null}
           </div>
         )}
+
+        {user ? <EntityHistory entityType="User" entityId={user.id} /> : null}
 
         <DialogFooter>
           <Button
@@ -241,7 +264,7 @@ export function UserDialog({
             {isSaving ? (
               <>
                 <Spinner className="h-4 w-4" />
-                Salvando...
+                Salvando…
               </>
             ) : (
               "Salvar alterações"

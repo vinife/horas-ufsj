@@ -11,7 +11,7 @@ import {
 export async function getAdminNotificationCountsAction(): Promise<
   ActionResult<AdminNotificationCounts>
 > {
-  return runAction(async () => {
+  return runAction("getAdminNotificationCountsAction", async () => {
     const { admin } = await requireAdmin();
     return getAdminNotificationCounts(admin.permissions);
   });

@@ -2,19 +2,23 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import signal
 from typing import Any
 
 from bullmq import Worker
+from redis.asyncio import Redis
 
 from src.config import Config
 from src.database import Database
 from src.drive_service import DriveService
 from src.gemini_service import SUPPORTED_MIME_TYPES, CertificateContext, GeminiService
-from src.rules import compute_suggested_hours, decide
+from src.heartbeat import run_heartbeat
+from src.logging_setup import current_job_id, setup_logging
+from src.rules import compute_suggested_hours, decide, merge_hour_rules
 
 logger = logging.getLogger(__name__)
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+setup_logging()
 
 
 class DocumentError(Exception):
@@ -41,6 +45,7 @@ class CertificateProcessor:
         self.database = Database(config.prisma_db_url)
 
     async def process_job(self, job: Any, token: str) -> dict[str, Any]:
+        current_job_id.set(str(job.id))
         data = getattr(job, "data", None) or {}
         certificate_id = data.get("certificate_id")
         logger.info("Job %s recebido (certificado %s)", job.id, certificate_id)
@@ -50,11 +55,11 @@ class CertificateProcessor:
             return {"status": "error", "message": "ID do certificado ausente no job."}
 
         try:
-            return await self._process(certificate_id)
+            return await self._process(certificate_id, job_id=str(job.id))
         except DocumentError as exc:
             # Erro definitivo do arquivo: registra e encerra sem retentar.
             logger.warning("Certificado %s: %s", certificate_id, exc)
-            await self.database.mark_failed(certificate_id, str(exc))
+            await self.database.mark_failed(certificate_id, str(exc), job_id=str(job.id))
             return {"status": "FAILED", "message": str(exc)}
         except Exception as exc:
             logger.exception("Erro ao processar o job %s", job.id)
@@ -62,10 +67,11 @@ class CertificateProcessor:
                 certificate_id,
                 f"Falha na análise automática ({type(exc).__name__}). "
                 "Revise o certificado manualmente.",
+                job_id=str(job.id),
             )
             raise  # BullMQ aplica as retentativas configuradas no produtor
 
-    async def _process(self, certificate_id: str) -> dict[str, Any]:
+    async def _process(self, certificate_id: str, job_id: str | None = None) -> dict[str, Any]:
         certificate = await self.database.get_certificate(certificate_id)
         if not certificate:
             logger.error("Certificado %s não encontrado no banco.", certificate_id)
@@ -103,8 +109,11 @@ class CertificateProcessor:
             coordinator_institution=certificate.get("coordinatorInstitution"),
         )
 
+        # Valores em vigor (Configurações → Horas) sobre a tabela padrão do Anexo I.
+        hour_rules = merge_hour_rules(await self.database.get_hour_settings())
+
         result = await self.gemini.analyze_certificate_file(
-            file_bytes=file_bytes, mime_type=mime_type, context=context
+            file_bytes=file_bytes, mime_type=mime_type, context=context, hour_rules=hour_rules
         )
 
         # ===== Fase 3: segunda camada com modelo tunado — DESATIVADA =====
@@ -136,6 +145,7 @@ class CertificateProcessor:
             hours_on_document=result.get("hours_on_document"),
             units=result.get("units"),
             already_approved_hours=already_approved,
+            rules=hour_rules,
         )
         decision = decide(
             valid=result.get("valid"),
@@ -161,6 +171,7 @@ class CertificateProcessor:
             hour_type=hour_type,
             feedback=feedback,
             raw=result,
+            job_id=job_id,
         )
 
         logger.info(
@@ -207,11 +218,18 @@ async def main() -> None:
         except NotImplementedError:  # Windows
             pass
 
+    heartbeat_redis = Redis.from_url(config.redis_url)
+    heartbeat = asyncio.create_task(
+        run_heartbeat(heartbeat_redis, {"queue": config.queue_name, "pid": os.getpid()}, stop)
+    )
+
     try:
         await stop.wait()
     finally:
         logger.info("Encerrando worker...")
         await worker.close()
+        await heartbeat
+        await heartbeat_redis.aclose()
 
 
 if __name__ == "__main__":

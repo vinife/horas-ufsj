@@ -1,9 +1,11 @@
 import "server-only";
 
 import { db } from "@/lib/db";
+import { getSetting } from "@/lib/settings/server";
 import type { UploadSearchQueryInput } from "@/lib/schemas/upload.schema";
 import type {
   AiStatus,
+  CertificateSource,
   Status,
   ComplementarHourType,
   Prisma,
@@ -12,7 +14,6 @@ import type {
 const CERTIFICATE_TYPE = "COMPLEMENTAR" as const;
 const CERTIFICATE_REVIEW_DEADLINE_DAYS = 15;
 const DAY_IN_MS = 24 * 60 * 60 * 1000;
-const DEFAULT_COMPLEMENTAR_LIMIT = 270;
 
 type SortDir = "asc" | "desc";
 
@@ -30,6 +31,8 @@ export type StudentUploadFile = {
   feedback: string | null;
   /** Tipo do Anexo I (definido pelo admin ao aprovar). Estágio conta como ESTAGIO_NAO_OBRIGATORIO_TRAINEE. */
   hourType: ComplementarHourType | null;
+  /** UPLOAD (tela) ou EMAIL (importado pelo mail-worker) */
+  source: CertificateSource;
 };
 
 export type StudentUploadsResponse = {
@@ -37,14 +40,9 @@ export type StudentUploadsResponse = {
   limit: number;
 };
 
+/** Total de horas complementares exigido (Configurações → Horas). */
 export async function getComplementarHoursLimit() {
-  const config = await db.systemConfig.findUnique({
-    where: { id: "current_config" },
-    select: { complementarLimit: true },
-  });
-
-  // O schema.prisma define o padrão como 270
-  return config?.complementarLimit ?? DEFAULT_COMPLEMENTAR_LIMIT;
+  return (await getSetting("hours")).complementarLimit;
 }
 
 export async function listStudentUploads(
@@ -75,6 +73,7 @@ export async function listStudentUploads(
       feedback: true,
       complementarHourType: true,
       internshipId: true,
+      source: true,
     },
   });
 
@@ -117,6 +116,7 @@ export type AdminUploadFile = {
   aiSuggestedHourType: ComplementarHourType | null;
   aiFeedback: string | null;
   complementarHourType: ComplementarHourType | null;
+  source: CertificateSource;
 };
 
 export type AdminUploadStudent = {
@@ -323,6 +323,7 @@ export async function listAdminUploads(
           aiSuggestedHourType: true,
           aiFeedback: true,
           complementarHourType: true,
+          source: true,
         },
       },
     },
@@ -370,6 +371,7 @@ export async function listAdminUploads(
           aiSuggestedHourType: file.aiSuggestedHourType,
           aiFeedback: file.aiFeedback,
           complementarHourType: file.complementarHourType,
+          source: file.source,
         })),
       };
     }),

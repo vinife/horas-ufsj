@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Notifications } from "@/components/ds/feedback/notification";
+import { DemoModeBanner } from "@/components/layout/demo-mode-banner";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { ThemeProvider } from "@/components/providers/theme-provider";
+import { Suspense } from "react";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -48,6 +50,9 @@ export default function RootLayout({
         >
           <NuqsAdapter>
             <QueryProvider>
+              <Suspense fallback={null}>
+                <DemoModeBanner />
+              </Suspense>
               {children}
               <Notifications />
             </QueryProvider>

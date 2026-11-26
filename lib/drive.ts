@@ -108,7 +108,7 @@ export async function removeFileFromDrive(
 
   if (!canTrash) {
     throw new Error(
-      "A conta de servico consegue acessar o arquivo, mas nao tem permissao para excluir nem mover para a lixeira no Google Drive.",
+      "A conta de serviço consegue acessar o arquivo, mas não tem permissão para excluí-lo nem movê-lo para a lixeira no Google Drive.",
     );
   }
 
@@ -124,12 +124,12 @@ export async function removeFileFromDrive(
 
     if (status === 404) {
       throw new Error(
-        "Arquivo nao encontrado no Google Drive para mover para a lixeira. Verifique as permissoes da conta de servico.",
+        "Arquivo não encontrado no Google Drive para mover para a lixeira. Verifique as permissões da conta de serviço.",
       );
     }
 
     throw new Error(
-      "Nao foi possivel remover o arquivo do Google Drive. Verifique se a conta de servico tem permissao para excluir ou mover o item para a lixeira no Shared Drive.",
+      "Não foi possível remover o arquivo do Google Drive. Verifique se a conta de serviço tem permissão para excluir o item ou movê-lo para a lixeira no drive compartilhado.",
     );
   }
 }
