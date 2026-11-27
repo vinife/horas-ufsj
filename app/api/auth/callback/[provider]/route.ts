@@ -1,3 +1,9 @@
+import { audit, auditStandalone } from "@/lib/audit/audit";
+import {
+  contextFromHeaders,
+  runWithRequestContext,
+  type AuditActor,
+} from "@/lib/audit/context";
 import {
   getUserTypeFromEmail,
   isInstitutionalEmail,
@@ -8,15 +14,14 @@ import {
   EMPTY_ADMIN_PERMISSIONS,
   toAdminPermissions,
 } from "@/lib/auth/permissions";
-import { audit, auditStandalone } from "@/lib/audit/audit";
-import { contextFromHeaders, runWithRequestContext, type AuditActor } from "@/lib/audit/context";
 import { db } from "@/lib/db";
+import { createLogger } from "@/lib/logger";
 import { authProviderSchema } from "@/lib/schemas/auth.schema";
 import { createSession } from "@/lib/session";
 import { NextResponse } from "next/server";
-import { createLogger } from "@/lib/logger";
 
 const log = createLogger("Auth");
+const BASE_URL = process.env.AUTH_URL;
 
 /** Conta criada no primeiro login: cadastro e auditoria na mesma transação. */
 async function createUserWithAudit(args: Parameters<typeof db.user.create>[0]) {
@@ -26,12 +31,17 @@ async function createUserWithAudit(args: Parameters<typeof db.user.create>[0]) {
       action: "user.create",
       entityType: "User",
       entityId: created.id,
-      actor: { type: "user", id: created.id, label: created.name ?? created.email },
+      actor: {
+        type: "user",
+        id: created.id,
+        label: created.name ?? created.email,
+      },
       metadata: {
         origin: "first-login",
         role: created.role,
         accessStatus: created.accessStatus,
-        firstAdmin: created.role === "ADMIN" && created.accessStatus === "APPROVED",
+        firstAdmin:
+          created.role === "ADMIN" && created.accessStatus === "APPROVED",
       },
     });
     return created;
@@ -61,7 +71,11 @@ type LoginFailureReason =
   | "access-rejected";
 
 /** Falha de login na auditoria (sem tokens; e-mail externo só pelo domínio). */
-function auditLoginFailure(provider: string, reason: LoginFailureReason, actor?: AuditActor) {
+function auditLoginFailure(
+  provider: string,
+  reason: LoginFailureReason,
+  actor?: AuditActor,
+) {
   return auditStandalone({
     action: "auth.login.failure",
     outcome: "denied",
@@ -74,8 +88,9 @@ export async function GET(
   req: Request,
   context: { params: Promise<{ provider: string }> },
 ) {
-  return runWithRequestContext(contextFromHeaders(req.headers, "GET /api/auth/callback/[provider]"), () =>
-    handleCallback(req, context),
+  return runWithRequestContext(
+    contextFromHeaders(req.headers, "GET /api/auth/callback/[provider]"),
+    () => handleCallback(req, context),
   );
 }
 
@@ -104,7 +119,10 @@ async function handleCallback(
   if (!profile.email) {
     if (provider === "institucional") {
       // Sem dados pessoais no log: só quais atributos o CAS devolveu.
-      log.error("Perfil do CAS sem e-mail", { provider, attributes: Object.keys(profile) });
+      log.error("Perfil do CAS sem e-mail", {
+        provider,
+        attributes: Object.keys(profile),
+      });
     }
     await auditLoginFailure(provider, "missing-email");
     throw new Error("E-mail obrigatório para entrar");
@@ -118,7 +136,7 @@ async function handleCallback(
       id: null,
       label: `domínio externo (@${email.split("@")[1] ?? "?"})`,
     });
-    const url = new URL("/login", req.url);
+    const url = new URL("/login", BASE_URL);
     url.searchParams.set("error", "unauthorized-domain");
     const res = NextResponse.redirect(url);
     if (provider === "google") clearGoogleCookies(res);
@@ -189,12 +207,18 @@ async function handleCallback(
       // });
 
       if (user.accessStatus !== "APPROVED") {
-        await auditLoginFailure(provider, user.accessStatus === "REJECTED" ? "access-rejected" : "pending-approval", {
-          type: "user",
-          id: user.id,
-          label: user.name ?? user.email,
-        });
-        const url = new URL("/login", req.url);
+        await auditLoginFailure(
+          provider,
+          user.accessStatus === "REJECTED"
+            ? "access-rejected"
+            : "pending-approval",
+          {
+            type: "user",
+            id: user.id,
+            label: user.name ?? user.email,
+          },
+        );
+        const url = new URL("/login", BASE_URL);
         url.searchParams.set(
           "error",
           user.accessStatus === "REJECTED"
@@ -207,11 +231,15 @@ async function handleCallback(
       }
     }
   } else if (user.accessStatus !== "APPROVED") {
-    await auditLoginFailure(provider, user.accessStatus === "REJECTED" ? "access-rejected" : "pending-approval", {
-      type: "user",
-      id: user.id,
-      label: user.name ?? user.email,
-    });
+    await auditLoginFailure(
+      provider,
+      user.accessStatus === "REJECTED" ? "access-rejected" : "pending-approval",
+      {
+        type: "user",
+        id: user.id,
+        label: user.name ?? user.email,
+      },
+    );
     await db.user.update({
       where: { id: user.id },
       data: {
@@ -219,7 +247,7 @@ async function handleCallback(
       },
     });
 
-    const url = new URL("/login", req.url);
+    const url = new URL("/login", BASE_URL);
     url.searchParams.set(
       "error",
       user.accessStatus === "REJECTED" ? "access-rejected" : "pending-approval",
@@ -272,12 +300,16 @@ async function handleCallback(
     action: "auth.login.success",
     entityType: "User",
     entityId: user.id,
-    actor: { type: "user", id: user.id, label: profile.name ?? user.name ?? email },
+    actor: {
+      type: "user",
+      id: user.id,
+      label: profile.name ?? user.name ?? email,
+    },
     metadata: { provider: profile.provider, role },
   });
 
   const redirectPath = role === "admin" ? "/admin" : "/student";
-  const redirectUrl = new URL(redirectPath, req.url);
+  const redirectUrl = new URL(redirectPath, BASE_URL);
   const res = NextResponse.redirect(redirectUrl);
 
   res.cookies.set({
