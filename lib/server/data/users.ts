@@ -53,6 +53,47 @@ export function toManagedUser(
   };
 }
 
+type ManagedUserRow = Prisma.UserGetPayload<{ select: typeof managedUserSelect }>;
+
+function activePermissionCount(user: ManagedUserRow) {
+  return Object.values(toAdminPermissions(user)).filter(Boolean).length;
+}
+
+/**
+ * Pendentes sempre primeiro; depois o campo escolhido e, no empate, o e-mail.
+ * Mesma regra que a tela usava, agora sobre a lista inteira e não só a página.
+ */
+function compareManagedUsers(
+  a: ManagedUserRow,
+  b: ManagedUserRow,
+  sortBy: UserListQueryInput["sortBy"],
+  sortDir: UserListQueryInput["sortDir"],
+) {
+  const aPending = a.accessStatus === "PENDING";
+  const bPending = b.accessStatus === "PENDING";
+  if (aPending !== bPending) return aPending ? -1 : 1;
+
+  const direction = sortDir === "asc" ? 1 : -1;
+  const byField = (() => {
+    switch (sortBy) {
+      case "createdAt":
+        return a.createdAt.getTime() - b.createdAt.getTime();
+      case "role":
+        return a.role.localeCompare(b.role, "pt-BR");
+      case "status":
+        return a.accessStatus.localeCompare(b.accessStatus, "pt-BR");
+      case "permissions":
+        return activePermissionCount(a) - activePermissionCount(b);
+      case "name":
+        return (a.name ?? "").localeCompare(b.name ?? "", "pt-BR");
+      case "email":
+        return 0;
+    }
+  })();
+  if (byField !== 0) return byField * direction;
+  return a.email.localeCompare(b.email, "pt-BR") * direction;
+}
+
 export async function listManagedUsers(
   query: UserListQueryInput,
 ): Promise<ManagedUsersResponse> {
@@ -73,17 +114,17 @@ export async function listManagedUsers(
       : {}),
   };
 
-  const [users, totalItems, pendingItems] = await Promise.all([
-    db.user.findMany({
-      where,
-      skip,
-      take: pageSize,
-      orderBy: [{ accessStatus: "asc" }, { createdAt: "desc" }],
-      select: managedUserSelect,
-    }),
-    db.user.count({ where }),
+  // Ordena no servidor sobre todos os resultados da busca (a contagem de
+  // permissões não é ordenável pelo Prisma). São poucas colunas por usuário e
+  // o total de usuários do curso é pequeno, então cabe em memória.
+  const [matching, pendingItems] = await Promise.all([
+    db.user.findMany({ where, select: managedUserSelect }),
     db.user.count({ where: { accessStatus: "PENDING" } }),
   ]);
+  const totalItems = matching.length;
+  const users = matching
+    .sort((a, b) => compareManagedUsers(a, b, query.sortBy, query.sortDir))
+    .slice(skip, skip + pageSize);
 
   return {
     users: users.map(toManagedUser),

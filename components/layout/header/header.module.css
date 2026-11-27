@@ -78,11 +78,34 @@
   padding-inline: 1.1rem;
 }
 
+/* ── entrada ──
+ * Até a primeira medição (`data-ready` no <header>), abas e controles ficam
+ * invisíveis e sem transições: a troca do estágio inicial e a aba restaurada
+ * acontecem sem animar. Depois, tudo aparece junto num fade curto. */
+.root:not([data-ready]) .trigger,
+.root:not([data-ready]) .morph {
+  transition: none;
+}
+
+.reveal {
+  opacity: 0;
+  transform: translateY(-3px);
+  transition:
+    opacity 260ms var(--ease-out-soft),
+    transform 260ms var(--ease-out-soft);
+}
+
+.root[data-ready] .reveal {
+  opacity: 1;
+  transform: none;
+}
+
 /* ── acessibilidade ── */
 @media (prefers-reduced-motion: reduce) {
   .trigger,
   .morph,
-  .morphOpen {
+  .morphOpen,
+  .reveal {
     transition: none;
   }
 }

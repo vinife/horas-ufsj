@@ -2,7 +2,9 @@ import "server-only";
 
 import { db } from "@/lib/db";
 import { getSetting } from "@/lib/settings/server";
-import type { Certificate, ExtensionProject, User } from "@prisma/client";
+import type { ExtensionSearchQueryInput } from "@/lib/schemas/extension.schema";
+import type { Certificate, ExtensionProject, Prisma, User } from "@prisma/client";
+import type { PaginationMeta } from "./uploads";
 
 export type ExtensionCertificatePayload = {
   id: string;
@@ -183,12 +185,39 @@ export const adminExtensionInclude = {
   certificate: true,
 } as const;
 
-export async function listAdminExtensions() {
+export async function listAdminExtensions(
+  query: ExtensionSearchQueryInput,
+): Promise<{ students: AdminExtensionStudentRow[]; meta: PaginationMeta }> {
+  const search = query.q.trim();
+  const { page, pageSize } = query;
+  const skip = (page - 1) * pageSize;
+
+  const where: Prisma.ExtensionProjectWhereInput = {};
+  if (search) {
+    where.user = {
+      OR: [
+        { name: { contains: search, mode: "insensitive" } },
+        { email: { contains: search, mode: "insensitive" } },
+      ],
+    };
+  }
+
   const projects = await db.extensionProject.findMany({
+    where,
     include: adminExtensionInclude,
   });
 
+  // Agrupa por aluno antes de paginar: a página conta alunos, não projetos.
+  const rows = groupAndSortByStudent(projects.map(toAdminProjectPayload));
+  const totalItems = rows.length;
+
   return {
-    students: groupAndSortByStudent(projects.map(toAdminProjectPayload)),
+    students: rows.slice(skip, skip + pageSize),
+    meta: {
+      totalItems,
+      totalPages: Math.ceil(totalItems / pageSize),
+      currentPage: page,
+      pageSize,
+    },
   };
 }

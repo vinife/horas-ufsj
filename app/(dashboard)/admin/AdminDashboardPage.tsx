@@ -54,6 +54,25 @@ type PermissionKey = (typeof TABS)[number]["permission"];
 
 const NOTIFICATION_QUERY_KEY = ["admin-notification-counts"] as const;
 
+/** Última aba aberta, para voltar a ela ao retornar da auditoria/configurações. */
+const LAST_TAB_STORAGE_KEY = "admin:last-tab";
+
+function readLastTab(): string | null {
+  try {
+    return window.localStorage.getItem(LAST_TAB_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function saveLastTab(tab: TabId) {
+  try {
+    window.localStorage.setItem(LAST_TAB_STORAGE_KEY, tab);
+  } catch {
+    // Sem armazenamento (janela anônima, bloqueio): só não lembra a aba.
+  }
+}
+
 function isTabId(value: string): value is TabId {
   return TABS.some((tab) => tab.id === value);
 }
@@ -73,10 +92,18 @@ function normalizeTabParam(
 
 export default function AdminDashboardPage() {
   const { status: authStatus, user: authUser } = useAuth();
-  const [tabParam, setTabParam] = useQueryState(
-    "tab",
-    parseAsString.withDefault("Complementar"),
+  // Sem `?tab=` (ex.: "Voltar para o painel"), abre a última aba usada.
+  const [tabQuery, setTabParam] = useQueryState("tab", parseAsString);
+  // Lida só depois de montar (no servidor não há localStorage); até lá,
+  // `undefined` = ainda não sabemos qual aba abrir.
+  const [lastTab, setLastTab] = React.useState<string | null | undefined>(
+    undefined,
   );
+  React.useEffect(() => {
+    setLastTab(readLastTab());
+  }, []);
+  const waitingLastTab = tabQuery === null && lastTab === undefined;
+  const tabParam = tabQuery ?? lastTab ?? "Complementar";
 
   const { data: notificationCounts } = useQuery({
     queryKey: NOTIFICATION_QUERY_KEY,
@@ -108,7 +135,9 @@ export default function AdminDashboardPage() {
       })),
     [allowedTabs, notificationCounts],
   );
-  const activeTabId = normalizeTabParam(tabParam, allowedTabIds);
+  const activeTabId = waitingLastTab
+    ? null
+    : normalizeTabParam(tabParam, allowedTabIds);
 
   const showNoPermissionMessage =
     authStatus === "authed" &&
@@ -116,10 +145,14 @@ export default function AdminDashboardPage() {
     !authUser.hasAnyAdminPermission;
 
   React.useEffect(() => {
-    if (activeTabId && tabParam !== activeTabId) {
+    if (activeTabId && tabQuery !== activeTabId) {
       setTabParam(activeTabId, { history: "replace" });
     }
-  }, [tabParam, activeTabId, setTabParam]);
+  }, [tabQuery, activeTabId, setTabParam]);
+
+  React.useEffect(() => {
+    if (activeTabId) saveLastTab(activeTabId);
+  }, [activeTabId]);
 
   return (
     <div className="h-dvh flex flex-col">

@@ -13,19 +13,28 @@ import {
   reviewExtensionProject,
 } from "@/lib/server/services/extensions";
 import { idSchema } from "@/lib/schemas/common.schema";
+import type { PaginationMeta } from "@/lib/server/data/uploads";
 import {
+  extensionSearchQuerySchema,
   reviewExtensionCertificateSchema,
   reviewExtensionProjectSchema,
 } from "@/lib/schemas/extension.schema";
 import { parseOrThrow } from "@/lib/validators/parse";
 import type { z } from "zod";
 
-export async function getAdminExtensionsAction(): Promise<
-  ActionResult<{ students: AdminExtensionStudentRow[] }>
+export async function getAdminExtensionsAction(
+  input: z.input<typeof extensionSearchQuerySchema>,
+): Promise<
+  ActionResult<{ students: AdminExtensionStudentRow[]; meta: PaginationMeta }>
 > {
   return runAction("getAdminExtensionsAction", async () => {
     await requireAdmin("canManageExtensao");
-    return listAdminExtensions();
+    const query = parseOrThrow(
+      extensionSearchQuerySchema,
+      input,
+      "Parâmetros inválidos.",
+    );
+    return listAdminExtensions(query);
   });
 }
 

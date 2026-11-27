@@ -152,6 +152,56 @@ function AuditLink({ hidden }: { hidden?: boolean }) {
   );
 }
 
+/** "Maria (demo) da Silva Souza" → "Maria Souza". Sem nome, usa o e-mail. */
+function shortDisplayName(user: AuthUser | null) {
+  const words = (user?.name ?? "")
+    .replace(/\([^)]*\)/g, " ")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (words.length === 0) return user?.email ?? "";
+  if (words.length === 1) return words[0];
+  return `${words[0]} ${words[words.length - 1]}`;
+}
+
+function initials(displayName: string) {
+  const words = displayName.split(/[\s@.]+/).filter(Boolean);
+  const letters =
+    words.length > 1
+      ? words[0][0] + words[words.length - 1][0]
+      : (words[0] ?? "?").slice(0, 2);
+  return letters.toLocaleUpperCase("pt-BR");
+}
+
+/** Avatar com iniciais + nome curto e e-mail (nome completo no title). */
+function UserIdentity({ user }: { user: AuthUser | null }) {
+  const displayName = shortDisplayName(user);
+  const fullName = user?.name?.trim();
+  return (
+    <div
+      className="flex min-w-0 items-center gap-2.5 pe-1"
+      title={[fullName, user?.email].filter(Boolean).join("\n")}
+    >
+      <span
+        aria-hidden
+        className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border bg-muted text-xs font-semibold tracking-wide text-foreground"
+      >
+        {initials(displayName)}
+      </span>
+      <span className="flex min-w-0 max-w-44 flex-col leading-tight">
+        <span className="truncate text-sm font-medium text-foreground">
+          {displayName}
+        </span>
+        {user?.email && user.email !== displayName ? (
+          <span className="truncate text-xs text-muted-foreground">
+            {user.email}
+          </span>
+        ) : null}
+      </span>
+    </div>
+  );
+}
+
 type HeaderRightFullProps = {
   authStatus: AuthStatus;
   authUser: AuthUser | null;
@@ -173,14 +223,12 @@ function HeaderRightFull({
       aria-hidden={hidden || undefined}
       className={cn(
         "flex items-center gap-2 overflow-hidden justify-self-end",
-        hidden && "invisible absolute left-0 top-0 pointer-events-none",
+        hidden
+          ? "invisible absolute left-0 top-0 pointer-events-none"
+          : styles.reveal,
       )}
     >
-      {authStatus === "authed" && (
-        <span className="max-w-32 truncate text-sm text-muted-foreground">
-          {authUser?.name ?? authUser?.email}
-        </span>
-      )}
+      {authStatus === "authed" && <UserIdentity user={authUser} />}
       <AuditLink hidden={hidden} />
       <ThemeToggle />
 
@@ -209,7 +257,9 @@ function HeaderRightNoName({
       aria-hidden={hidden || undefined}
       className={cn(
         "flex items-center gap-2 overflow-hidden justify-self-end",
-        hidden && "invisible absolute left-0 top-0 pointer-events-none",
+        hidden
+          ? "invisible absolute left-0 top-0 pointer-events-none"
+          : styles.reveal,
       )}
     >
       <AuditLink hidden={hidden} />
@@ -270,7 +320,7 @@ export function Header({
   const safeTabs = tabs;
   const selectedTab = activeTabId ?? safeTabs[0]?.id;
 
-  const stage = useHeaderResponsiveStage({
+  const { stage, ready } = useHeaderResponsiveStage({
     containerRef: headerRef,
     logoRef,
     tabsFullRef: tabsFullProbeRef,
@@ -284,7 +334,9 @@ export function Header({
   return (
     <header
       ref={headerRef}
+      data-ready={ready || undefined}
       className={cn(
+        styles.root,
         // overflow-x-clip: as sondas de medição invisíveis (absolute) têm a
         // largura total das abas e, sem o clip, alargam a página no mobile.
         "relative grid w-full grid-cols-[1fr_auto_1fr] items-center overflow-x-clip border-b border-border bg-sidebar text-sidebar-foreground",
@@ -308,6 +360,7 @@ export function Header({
 
       <div
         className={cn(
+          styles.reveal,
           "flex items-center justify-center justify-self-center",
           // Em telas muito estreitas (< ~350px) as abas rolam por toque.
           stage === "mobile" &&
@@ -340,7 +393,10 @@ export function Header({
           <DropdownMenuTrigger asChild>
             <Button
               intent="secondary"
-              className="col-start-3 row-start-1 -me-2.5 size-10 min-w-0 justify-self-end rounded-full p-0 bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground"
+              className={cn(
+                styles.reveal,
+                "col-start-3 row-start-1 -me-2.5 size-10 min-w-0 justify-self-end rounded-full p-0 bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground",
+              )}
               aria-label="Abrir menu"
             >
               <MoreHorizontalIcon className="size-5" />
@@ -349,15 +405,8 @@ export function Header({
           <DropdownMenuContent align="end" className="w-64">
             {authStatus === "authed" ? (
               <>
-                <div className="px-3 py-2">
-                  <p className="truncate text-sm font-medium">
-                    {authUser?.name ?? authUser?.email}
-                  </p>
-                  {authUser?.name && authUser?.email ? (
-                    <p className="truncate text-xs text-muted-foreground">
-                      {authUser.email}
-                    </p>
-                  ) : null}
+                <div className="px-2 py-2">
+                  <UserIdentity user={authUser} />
                 </div>
                 <DropdownMenuSeparator />
               </>

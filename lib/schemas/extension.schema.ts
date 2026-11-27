@@ -1,6 +1,12 @@
 import { z } from "zod";
 import { fileSchema } from "./upload.schema";
-import { emailSchema, trimmedString } from "./common.schema";
+import {
+  emailSchema,
+  pageNumberSchema,
+  pageSizeSchema,
+  safeSearchQuerySchema,
+  trimmedString,
+} from "./common.schema";
 
 export const extensionProjectFormSchema = z.object({
   title: trimmedString.min(1).max(160),
@@ -53,6 +59,16 @@ export const reviewExtensionCertificateSchema = z
       });
     }
   });
+
+export const extensionSearchQuerySchema = z.object({
+  q: safeSearchQuerySchema,
+  page: pageNumberSchema,
+  pageSize: pageSizeSchema,
+});
+
+export type ExtensionSearchQueryInput = z.infer<
+  typeof extensionSearchQuerySchema
+>;
 
 export type ExtensionProjectFormInput = z.infer<
   typeof extensionProjectFormSchema

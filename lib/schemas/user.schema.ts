@@ -19,6 +19,10 @@ export const userListQuerySchema = z.object({
   pageSize: pageSizeSchema,
   role: managedRoleSchema.optional(),
   accessStatus: managedAccessStatusSchema.optional(),
+  sortBy: z
+    .enum(["name", "email", "status", "role", "permissions", "createdAt"])
+    .default("createdAt"),
+  sortDir: z.enum(["asc", "desc"]).default("desc"),
 });
 
 export const createUserSchema = z.object({

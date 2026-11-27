@@ -32,8 +32,12 @@ export function useHeaderResponsiveStage({
   rightNoNameRef,
   rightMobileRef,
   dependencies = [],
-}: UseHeaderResponsiveStageOptions): HeaderStage {
+}: UseHeaderResponsiveStageOptions): { stage: HeaderStage; ready: boolean } {
   const [stage, setStage] = React.useState<HeaderStage>("mobile")
+  // false até a primeira medição assentar: o header fica invisível e sem
+  // transições, para não animar a troca do estágio inicial ("mobile") para o
+  // real nem a aba ativa restaurada logo após montar.
+  const [ready, setReady] = React.useState(false)
 
   const recompute = React.useCallback(() => {
     const container = containerRef.current
@@ -87,6 +91,19 @@ export function useHeaderResponsiveStage({
     rightMobileRef,
   ])
 
+  // Primeira medição antes da pintura: a tela já nasce no estágio certo.
+  React.useLayoutEffect(() => {
+    recompute()
+    let second = 0
+    const first = window.requestAnimationFrame(() => {
+      second = window.requestAnimationFrame(() => setReady(true))
+    })
+    return () => {
+      window.cancelAnimationFrame(first)
+      window.cancelAnimationFrame(second)
+    }
+  }, [recompute])
+
   React.useEffect(() => {
     const rafId = window.requestAnimationFrame(() => {
       recompute()
@@ -113,5 +130,5 @@ export function useHeaderResponsiveStage({
     }
   }, [recompute, containerRef])
 
-  return stage
+  return { stage, ready }
 }

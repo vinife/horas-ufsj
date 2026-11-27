@@ -1,8 +1,15 @@
 "use client";
 
 import * as React from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { parseAsInteger, parseAsString, useQueryState } from "nuqs";
+import { Search } from "lucide-react";
 import { Card } from "@/components/ds/card";
+import { Toolbar } from "@/components/ds/data/toolbar";
 import { PageHeader } from "@/components/layout/page";
 import { OnboardingButton } from "@/components/shared/onboarding/onboarding-button";
 import { OnboardingDialog } from "@/components/shared/onboarding/onboarding-dialog";
@@ -13,8 +20,13 @@ import {
   ExtensionAdminDialog,
   type AdminExtensionStudentRow,
 } from "@/components/features/extensao/extension-admin-dialog";
+import {
+  PaginationControls,
+  useAutoPageSize,
+} from "@/components/ds/data/table-pagination";
 import { TableLoadingSkeleton } from "@/components/ds/data/table-loading-skeleton";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import {
   Table,
   TableBody,
@@ -32,11 +44,25 @@ type ExtensionAdminCardProps = {
   className?: string;
 };
 
-async function fetchStudents(): Promise<AdminExtensionStudentRow[]> {
-  return unwrap(await getAdminExtensionsAction()).students;
-}
+type ExtensionListResponse = {
+  students: AdminExtensionStudentRow[];
+  meta: {
+    totalItems: number;
+    totalPages: number;
+    currentPage: number;
+    pageSize: number;
+  };
+};
 
-const ADMIN_EXTENSIONS_QUERY_KEY = ["admin-extensions"] as const;
+async function fetchStudents(
+  search: string,
+  page: number,
+  pageSize: number,
+): Promise<ExtensionListResponse> {
+  return unwrap(
+    await getAdminExtensionsAction({ q: search.trim(), page, pageSize }),
+  );
+}
 
 function countPending(row: AdminExtensionStudentRow) {
   return row.projects.filter(
@@ -50,17 +76,52 @@ export function ExtensionAdminCard({
   title = "Extensão",
   className,
 }: ExtensionAdminCardProps) {
+  const [pageSize, setPageSize] = React.useState(10);
   const queryClient = useQueryClient();
-  const queryKey = ADMIN_EXTENSIONS_QUERY_KEY;
   const hasShownLoadErrorRef = React.useRef(false);
   const [selectedStudent, setSelectedStudent] =
     React.useState<AdminExtensionStudentRow | null>(null);
   const [isDialogOpen, setIsDialogOpen] = React.useState(false);
+  const tableViewportRef = React.useRef<HTMLDivElement>(
+    null,
+  ) as React.RefObject<HTMLDivElement>;
+  const [searchValue, setSearchValue] = useQueryState(
+    "extensao_q",
+    parseAsString.withDefault(""),
+  );
+  const [currentPage, setCurrentPage] = useQueryState(
+    "extensao_page",
+    parseAsInteger.withDefault(1),
+  );
+  const [draftSearchValue, setDraftSearchValue] = React.useState(searchValue);
 
-  const { data: students, isLoading, isError } = useQuery({
+  React.useEffect(() => {
+    setDraftSearchValue(searchValue);
+  }, [searchValue]);
+
+  const queryKey = React.useMemo(
+    () => ["admin-extensions", searchValue.trim(), currentPage, pageSize],
+    [searchValue, currentPage, pageSize],
+  );
+
+  const { data, isLoading, isError } = useQuery({
     queryKey,
-    queryFn: fetchStudents,
+    queryFn: () => fetchStudents(searchValue, currentPage, pageSize),
+    placeholderData: keepPreviousData,
   });
+
+  const showLoadingSkeleton = isLoading && !data;
+
+  const students = React.useMemo(() => data?.students ?? [], [data?.students]);
+
+  useAutoPageSize({
+    tableViewportRef,
+    setPageSize,
+    dependencies: [students.length, isLoading, searchValue, currentPage],
+  });
+
+  const meta = data?.meta;
+  const totalPages = Math.max(1, meta?.totalPages ?? 1);
 
   React.useEffect(() => {
     if (!isError) {
@@ -77,11 +138,11 @@ export function ExtensionAdminCard({
   }, [isError]);
 
   const refreshAfterMutation = React.useCallback(async () => {
-    await queryClient.invalidateQueries({ queryKey });
+    await queryClient.invalidateQueries({ queryKey: ["admin-extensions"] });
     await queryClient.invalidateQueries({
       queryKey: ["admin-notification-counts"],
     });
-  }, [queryClient, queryKey]);
+  }, [queryClient]);
 
   const openStudentDialog = (student: AdminExtensionStudentRow) => {
     setSelectedStudent(student);
@@ -102,9 +163,38 @@ export function ExtensionAdminCard({
         title={title}
         help={<OnboardingButton onClick={() => onboarding.setOpen(true)} />}
         description={
-          students
-            ? `${students.length} aluno${students.length === 1 ? "" : "s"} com projetos cadastrados`
+          meta
+            ? `${meta.totalItems} aluno${meta.totalItems === 1 ? "" : "s"} com projetos cadastrados`
             : "Avalie os projetos e certificados de extensão dos alunos."
+        }
+      />
+
+      <Toolbar
+        start={
+          <form
+            className="relative w-full"
+            role="search"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setSearchValue(draftSearchValue, { history: "replace" });
+              setCurrentPage(1, { history: "replace" });
+            }}
+          >
+            <Input
+              value={draftSearchValue}
+              onChange={(event) => setDraftSearchValue(event.target.value)}
+              placeholder="Buscar por nome ou e-mail"
+              aria-label="Buscar aluno"
+              className="pr-10"
+            />
+            <button
+              type="submit"
+              aria-label="Buscar"
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+            >
+              <Search className="h-4 w-4" />
+            </button>
+          </form>
         }
       />
 
@@ -116,7 +206,7 @@ export function ExtensionAdminCard({
           </div>
         )}
 
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div ref={tableViewportRef} className="min-h-0 flex-1 overflow-y-auto">
           <Table className="table-fixed">
             <TableHeader>
               <TableRow>
@@ -131,16 +221,18 @@ export function ExtensionAdminCard({
               </TableRow>
             </TableHeader>
             <TableBody className="stagger-children">
-              {isLoading ? (
+              {showLoadingSkeleton ? (
                 <TableLoadingSkeleton rows={6} columns={4} hiddenOnMobile={[1]} />
-              ) : !isError && (!students || students.length === 0) ? (
+              ) : !isError && students.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={4} className="text-muted-foreground">
-                    Nenhum projeto de extensão cadastrado.
+                    {searchValue.trim()
+                      ? "Nenhum aluno encontrado."
+                      : "Nenhum projeto de extensão cadastrado."}
                   </TableCell>
                 </TableRow>
               ) : (
-                (students ?? []).map((student) => {
+                students.map((student) => {
                   const pending = countPending(student);
 
                   return (
@@ -181,6 +273,13 @@ export function ExtensionAdminCard({
             </TableBody>
           </Table>
         </div>
+
+        <PaginationControls
+          currentPage={currentPage}
+          totalPages={totalPages}
+          isLoading={isLoading}
+          onPageChange={(page) => setCurrentPage(page, { history: "replace" })}
+        />
 
         <ExtensionAdminDialog
           open={isDialogOpen}

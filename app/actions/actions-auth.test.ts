@@ -49,7 +49,7 @@ function pdfForm() {
 
 /** Ações de professor e a permissão que cada uma exige (null = qualquer professor aprovado). */
 const adminActions: [string, AdminPermission | null, AnyAction][] = [
-  ["getAdminExtensionsAction", "canManageExtensao", () => adminExtensions.getAdminExtensionsAction()],
+  ["getAdminExtensionsAction", "canManageExtensao", () => adminExtensions.getAdminExtensionsAction({ page: 1, pageSize: 10 })],
   ["reviewExtensionProjectAction", "canManageExtensao", () => adminExtensions.reviewExtensionProjectAction("p1", { decision: "allow" })],
   ["reviewExtensionCertificateAction", "canManageExtensao", () => adminExtensions.reviewExtensionCertificateAction("p1", { decision: "allow", hours: 10 })],
   ["getAdminInternshipsAction", "canManageEstagio", () => adminInternships.getAdminInternshipsAction({ page: 1, pageSize: 10 })],

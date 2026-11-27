@@ -99,6 +99,8 @@ async function fetchUsers(
   page: number,
   pageSize: number,
   roleFilter: RoleFilter,
+  sortBy: SortBy,
+  sortDir: SortDir,
 ): Promise<UsersResponse> {
   return unwrap(
     await getUsersAction({
@@ -111,6 +113,8 @@ async function fetchUsers(
           : roleFilter === "student"
             ? "STUDENT"
             : undefined,
+      sortBy,
+      sortDir,
     }),
   );
 }
@@ -141,11 +145,6 @@ function renderPermissionSummary(user: UsersResponse["users"][number]) {
       ))}
     </div>
   );
-}
-
-function getActivePermissionCount(user: UsersResponse["users"][number]) {
-  if (user.role !== "ADMIN") return 0;
-  return PERMISSION_KEYS.filter((key) => user.permissions[key]).length;
 }
 
 export function UsersCard({ title, className }: UsersCardProps) {
@@ -200,13 +199,22 @@ export function UsersCard({ title, className }: UsersCardProps) {
       currentPage,
       pageSize,
       roleFilter,
+      sortBy,
+      sortDir,
     ],
-    [searchValue, currentPage, pageSize, roleFilter],
+    [searchValue, currentPage, pageSize, roleFilter, sortBy, sortDir],
   );
 
   const { data, isLoading, isError } = useQuery({
     queryKey,
-    queryFn: () => fetchUsers(searchValue, currentPage, pageSize, roleFilter),
+    queryFn: () => fetchUsers(
+        searchValue,
+        currentPage,
+        pageSize,
+        roleFilter,
+        sortBy,
+        sortDir,
+      ),
     placeholderData: keepPreviousData,
   });
 
@@ -216,57 +224,6 @@ export function UsersCard({ title, className }: UsersCardProps) {
   const canManage = data?.canManage ?? false;
   const meta = data?.meta;
   const totalPages = Math.max(1, meta?.totalPages ?? 1);
-  const orderedUsers = React.useMemo(() => {
-    if (users.length <= 1) return users;
-
-    const direction = sortDir === "asc" ? 1 : -1;
-
-    return [...users].sort((a, b) => {
-      const aIsPending = a.accessStatus === "PENDING";
-      const bIsPending = b.accessStatus === "PENDING";
-      if (aIsPending !== bIsPending) {
-        return aIsPending ? -1 : 1;
-      }
-
-      if (sortBy === "createdAt") {
-        return (
-          (new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()) *
-          direction
-        );
-      }
-
-      if (sortBy === "role") {
-        const roleCompare = a.role.localeCompare(b.role, "pt-BR");
-        if (roleCompare !== 0) return roleCompare * direction;
-      }
-
-      if (sortBy === "status") {
-        const statusCompare = a.accessStatus.localeCompare(
-          b.accessStatus,
-          "pt-BR",
-        );
-        if (statusCompare !== 0) return statusCompare * direction;
-      }
-
-      if (sortBy === "permissions") {
-        const permissionCompare =
-          getActivePermissionCount(a) - getActivePermissionCount(b);
-        if (permissionCompare !== 0) return permissionCompare * direction;
-      }
-
-      if (sortBy === "name") {
-        const nameCompare = (a.name ?? "").localeCompare(b.name ?? "", "pt-BR");
-        if (nameCompare !== 0) return nameCompare * direction;
-      }
-
-      if (sortBy === "email") {
-        const emailCompare = a.email.localeCompare(b.email, "pt-BR");
-        if (emailCompare !== 0) return emailCompare * direction;
-      }
-
-      return a.email.localeCompare(b.email, "pt-BR") * direction;
-    });
-  }, [users, sortBy, sortDir]);
 
   useAutoPageSize({
     tableViewportRef,
@@ -282,6 +239,8 @@ export function UsersCard({ title, className }: UsersCardProps) {
   });
 
   const handleSort = (key: SortBy) => {
+    // A ordem vale para a lista inteira (servidor): volta para a primeira página.
+    setCurrentPage(1, { history: "replace" });
     if (sortBy === key) {
       setSortDirParam(sortDir === "asc" ? "desc" : "asc", {
         history: "replace",
@@ -540,7 +499,7 @@ export function UsersCard({ title, className }: UsersCardProps) {
                   </TableCell>
                 </TableRow>
               ) : (
-                orderedUsers.map((user) => {
+                users.map((user) => {
                   const isPending = isPendingUser(user);
                   const isActionActive = activeActionRowId === user.id;
 

@@ -31,7 +31,14 @@ describe("schemas de usuários", () => {
   });
 
   test("filtros da listagem", () => {
-    expect(userListQuerySchema.parse({})).toEqual({ q: "", page: 1, pageSize: 10 });
+    expect(userListQuerySchema.parse({})).toEqual({
+      q: "",
+      page: 1,
+      pageSize: 10,
+      sortBy: "createdAt",
+      sortDir: "desc",
+    });
+    expect(userListQuerySchema.safeParse({ sortBy: "senha" }).success).toBe(false);
     expect(userListQuerySchema.safeParse({ role: "OUTRO" }).success).toBe(false);
   });
 });

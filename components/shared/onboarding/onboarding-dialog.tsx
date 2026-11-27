@@ -33,8 +33,10 @@ export function OnboardingDialog({
         </DialogHeader>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
-          {/* key: reabrir o diálogo replays a animação. */}
-          <ProcessTimeline key={String(open)} phases={content.phases} />
+          {/* O conteúdo desmonta ao fechar, então reabrir já repete a animação.
+              Não usar `key={open}`: remontaria a timeline durante a saída e o
+              card piscaria. */}
+          <ProcessTimeline phases={content.phases} />
           {content.notes ? (
             <div className="mt-5 rounded-lg border bg-muted/40 p-3 text-xs text-muted-foreground">
               {content.notes}
