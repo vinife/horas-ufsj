@@ -1,6 +1,6 @@
 // lib/auth/strategies/google-strategy.ts
-import { AuthStrategy, UserProfile } from "../types";
 import * as client from "openid-client";
+import { AuthStrategy, UserProfile } from "../types";
 
 export class GoogleStrategy implements AuthStrategy {
   private config: client.Configuration | null = null;
@@ -12,7 +12,7 @@ export class GoogleStrategy implements AuthStrategy {
       issuer,
       process.env.GOOGLE_CLIENT_ID!,
       {
-        redirect_uris: [`${process.env.NEXTAUTH_URL}/api/auth/callback/google`],
+        redirect_uris: [`${process.env.AUTH_URL}/api/auth/callback/google`],
         response_types: ["code"],
       },
       client.ClientSecretPost(process.env.GOOGLE_CLIENT_SECRET),
@@ -32,7 +32,7 @@ export class GoogleStrategy implements AuthStrategy {
     let nonce: string | undefined;
 
     const parameters: Record<string, string> = {
-      redirect_uri: `${process.env.NEXTAUTH_URL}/api/auth/callback/google`,
+      redirect_uri: `${process.env.AUTH_URL}/api/auth/callback/google`,
       scope: "openid email profile",
       code_challenge,
       code_challenge_method: "S256",
@@ -64,7 +64,10 @@ export class GoogleStrategy implements AuthStrategy {
       throw new Error("State/PKCE ausentes na autenticação Google");
     }
 
-    const currentUrl = new URL(request.url);
+    const currentUrl = new URL(
+      `${process.env.AUTH_URL}/api/auth/callback/google`,
+    );
+    currentUrl.search = new URL(request.url).search;
     const tokenSet = await client.authorizationCodeGrant(config, currentUrl, {
       pkceCodeVerifier: code_verifier,
       expectedState: state,

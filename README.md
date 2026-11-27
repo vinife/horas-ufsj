@@ -64,7 +64,7 @@ aplica só as migrations pendentes e reaplica as permissões do `horas_app`).
   abertas para a internet** (a 80 é usada na validação do Let's Encrypt).
 - Os certificados ficam no volume `caddy_data` — não apague (o Let's Encrypt limita
   emissões repetidas).
-- `NEXTAUTH_URL` precisa ser `https://<APP_DOMAIN>`; atualize também os redirect URIs
+- `AUTH_URL` precisa ser `https://<APP_DOMAIN>`; atualize também os redirect URIs
   do Google OAuth e o serviço cadastrado no CAS.
 - Cabeçalhos enviados: HSTS, `X-Content-Type-Options`, `Referrer-Policy` e
   `X-Frame-Options: SAMEORIGIN`. Limite de envio: 30 MB por requisição.

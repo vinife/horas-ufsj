@@ -6,7 +6,7 @@ import { createLogger } from "@/lib/logger";
 const log = createLogger("CAS");
 
 export class CasStrategy implements AuthStrategy {
-  private serviceUrl = `${process.env.NEXTAUTH_URL}/api/auth/callback/institucional`;
+  private serviceUrl = `${process.env.AUTH_URL}/api/auth/callback/institucional`;
   private casBaseUrl = "https://balancer.ufsj.edu.br/sso-server";
 
   async getLoginUrl(): Promise<{

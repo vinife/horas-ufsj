@@ -12,7 +12,7 @@ This document outlines the conventions, technologies, and structural guidelines 
 - **Language:** TypeScript
 - **Styling:** Tailwind CSS
 - **Database/ORM:** Prisma
-- **Authentication:** own cookie session in Redis (`lib/session.ts`) with Google OAuth and the UFSJ CAS (`app/api/auth/*`); no NextAuth (only the `NEXTAUTH_URL` env name remains).
+- **Authentication:** own cookie session in Redis (`lib/session.ts`) with Google OAuth and the UFSJ CAS (`app/api/auth/*`); no NextAuth. `AUTH_URL` is the public base URL used in the OAuth/CAS callback URLs.
 - **Runtime and package manager:** **Bun** everywhere (`bun add`, `bun run`, `bunx --bun`, TS run directly, `oven/bun` images; Bun loads `.env` by itself). Do not use npm, npx, tsx, node or dotenv. Server-side TS outside Next runs with `bun --conditions=react-server` (shared code imports `server-only`).
 - **Linting/Formatting:** ESLint
 
