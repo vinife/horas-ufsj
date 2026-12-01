@@ -285,7 +285,6 @@ async function createCertificates(students: StudentSeed[], perStudent: number) {
 
   for (const [studentIndex, student] of students.entries()) {
     const isReviewedOnlyStudent = studentIndex % 3 === 0;
-    let hasPendingComplementar = false;
 
     for (let i = 1; i <= perStudent; i += 1) {
       const title = randomFrom(CERTIFICATE_TITLES);
@@ -297,10 +296,6 @@ async function createCertificates(students: StudentSeed[], perStudent: number) {
         status = weightedReviewedStatus();
       } else {
         status = mustForcePending ? "PENDING" : weightedStatus();
-      }
-
-      if (status === "PENDING" && type === "COMPLEMENTAR") {
-        hasPendingComplementar = true;
       }
 
       let createdAt = randomDateInLastMonths(24);
@@ -344,15 +339,15 @@ async function createCertificates(students: StudentSeed[], perStudent: number) {
 
       const baseSlug = slugify(`${student.email}-${title}-${i}`);
 
+      const aiStatusIndex =
+        (studentIndex * perStudent + i - 1) % 100;
       const aiStatus =
-        status === "PENDING"
-          ? Math.random() < 0.8
+        aiStatusIndex < 95
+          ? "COMPLETED"
+          : aiStatusIndex < 97
             ? "QUEUED"
-            : "PROCESSING"
-          : status === "APPROVED"
-            ? "COMPLETED"
-            : Math.random() < 0.7
-              ? "COMPLETED"
+            : aiStatusIndex < 99
+              ? "PROCESSING"
               : "FAILED";
 
       const aiSuggestedHours = Math.min(120, Math.max(1, 8 + (i % 25)));
@@ -362,7 +357,7 @@ async function createCertificates(students: StudentSeed[], perStudent: number) {
           : null;
 
       const aiDecision =
-        aiStatus === "COMPLETED" ? weightedReviewedStatus() : "PENDING";
+        aiStatus === "COMPLETED" ? weightedStatus() : "PENDING";
 
       const aiRaw: Prisma.InputJsonValue | null =
         aiStatus === "COMPLETED"
@@ -386,12 +381,28 @@ async function createCertificates(students: StudentSeed[], perStudent: number) {
               title,
               hours_on_document: aiSuggestedHours,
               units: null,
-              reasons: [
-                "Documento legível e com assinatura.",
-                "A atividade corresponde ao tipo sugerido pela análise.",
-                "A carga horária indicada foi identificada no certificado.",
-              ],
-              valid: aiDecision === "APPROVED",
+              reasons:
+                aiDecision === "APPROVED"
+                  ? [
+                      "Documento legível e com assinatura.",
+                      "A atividade corresponde ao tipo sugerido pela análise.",
+                      "A carga horária indicada foi identificada no certificado.",
+                    ]
+                  : aiDecision === "REJECTED"
+                    ? [
+                        "Não foi possível validar a atividade indicada.",
+                        "A assinatura ou a identificação do participante não está clara.",
+                      ]
+                    : [
+                        "A análise encontrou evidências suficientes para encaminhamento.",
+                        "A decisão final depende da revisão do administrador.",
+                      ],
+              valid:
+                aiDecision === "APPROVED"
+                  ? true
+                  : aiDecision === "REJECTED"
+                    ? false
+                    : null,
               confidence: Number((0.65 + (i % 30) / 100).toFixed(2)),
               suggested_hours: aiSuggestedHours,
               already_approved_hours_same_type: 0,
@@ -402,11 +413,21 @@ async function createCertificates(students: StudentSeed[], perStudent: number) {
 
       const aiFeedback =
         aiStatus === "COMPLETED"
-          ? [
-              "- Documento legível e com assinatura.",
-              "- A atividade corresponde ao tipo sugerido pela análise.",
-              "- A carga horária indicada foi identificada no certificado.",
-            ].join("\n")
+          ? aiDecision === "APPROVED"
+            ? [
+                "- Documento legível e com assinatura.",
+                "- A atividade corresponde ao tipo sugerido pela análise.",
+                "- A carga horária indicada foi identificada no certificado.",
+              ].join("\n")
+            : aiDecision === "REJECTED"
+              ? [
+                  "- Não foi possível validar a atividade indicada.",
+                  "- A assinatura ou a identificação do participante não está clara.",
+                ].join("\n")
+              : [
+                  "- A análise encontrou evidências suficientes para encaminhamento.",
+                  "- A decisão final depende da revisão do administrador.",
+                ].join("\n")
           : aiStatus === "FAILED"
             ? "Não foi possível concluir a análise. Solicite uma revisão manual do certificado."
             : null;
@@ -435,31 +456,6 @@ async function createCertificates(students: StudentSeed[], perStudent: number) {
       });
     }
 
-    if (!isReviewedOnlyStudent && !hasPendingComplementar) {
-      const fallbackTitle = randomFrom(CERTIFICATE_TITLES);
-      const createdAt = new Date(Date.now() - 2 * DAY);
-      const baseSlug = slugify(`${student.email}-${fallbackTitle}-pending-c`);
-
-      rows.push({
-        title: fallbackTitle,
-        hours: 20,
-        certificatetype: "COMPLEMENTAR",
-        fileUrl: `https://drive.google.com/file/d/${baseSlug}/view`,
-        fileId: baseSlug,
-        status: "PENDING",
-        feedback: null,
-        userId: student.id,
-        aiStatus: "QUEUED",
-        aiSuggestedTitle: null,
-        aiSuggestedHours: null,
-        aiSuggestedHourType: null,
-        aiFeedback: null,
-        createdAt,
-        updatedAt: createdAt,
-        aiDecision: "PENDING",
-        aiRaw: Prisma.DbNull,
-      });
-    }
   }
 
   for (let i = 0; i < rows.length; i += BATCH_SIZE) {
