@@ -62,6 +62,7 @@
     "backup-worker": "bun --conditions=react-server workers/backup-worker.ts",
     "build:workers": "bun build workers/mail-worker.ts workers/backup-worker.ts workers/restore-backup.ts scripts/audit-verify.ts --target=bun --packages=external --root . --outdir dist",
     "db:provision": "bun scripts/db-provision.ts",
+    "db:seed": "bunx prisma db seed",
     "audit:verify": "bun --conditions=react-server scripts/audit-verify.ts",
     "test:smtp": "bun --conditions=react-server scripts/test-smtp.ts",
     "test:imap": "bun --conditions=react-server scripts/test-imap.ts",

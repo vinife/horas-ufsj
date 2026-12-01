@@ -28,6 +28,18 @@ const STATUS_POOL = ["PENDING", "APPROVED", "REJECTED"] as const;
 const STATUS_WEIGHTS = [55, 35, 10];
 const REVIEWED_STATUS_POOL = ["APPROVED", "REJECTED"] as const;
 const REVIEWED_STATUS_WEIGHTS = [80, 20];
+const COMPLEMENTAR_HOUR_TYPES = [
+  "INICIACAO_CIENTIFICA",
+  "MONITORIA",
+  "ESTAGIO_NAO_OBRIGATORIO_TRAINEE",
+  "CURSOS_LIVRES_CC",
+  "PARTICIPACAO_EVENTOS",
+  "ORGANIZACAO_EVENTOS",
+  "APRESENTACAO_ARTIGO_COMPLETO",
+  "APRESENTACAO_CURSO_CURTA_DURACAO",
+  "REPRESENTACAO_ESTUDANTIL",
+  "DOACAO_SANGUE",
+] as const;
 
 type StudentSeed = {
   id: string;
@@ -37,6 +49,8 @@ type StudentSeed = {
 
 type CertificateStatus = (typeof STATUS_POOL)[number];
 type CertificateType = (typeof CERTIFICATE_TYPES)[number];
+type ComplementarHourTypeSeed =
+  (typeof COMPLEMENTAR_HOUR_TYPES)[number];
 
 type CertificateRow = {
   title: string;
@@ -50,6 +64,7 @@ type CertificateRow = {
   aiStatus: "QUEUED" | "PROCESSING" | "COMPLETED" | "FAILED";
   aiSuggestedTitle: string | null;
   aiSuggestedHours: number | null;
+  aiSuggestedHourType: ComplementarHourTypeSeed | null;
   aiFeedback: string | null;
   createdAt: Date;
   updatedAt: Date;
@@ -341,6 +356,10 @@ async function createCertificates(students: StudentSeed[], perStudent: number) {
               : "FAILED";
 
       const aiSuggestedHours = Math.min(120, Math.max(1, 8 + (i % 25)));
+      const aiSuggestedHourType =
+        aiStatus === "COMPLETED"
+          ? COMPLEMENTAR_HOUR_TYPES[(studentIndex + i) % COMPLEMENTAR_HOUR_TYPES.length]
+          : null;
 
       const aiDecision =
         aiStatus === "COMPLETED" ? weightedReviewedStatus() : "PENDING";
@@ -348,16 +367,48 @@ async function createCertificates(students: StudentSeed[], perStudent: number) {
       const aiRaw: Prisma.InputJsonValue | null =
         aiStatus === "COMPLETED"
           ? {
+              raw_text:
+                "Certificado de participação em atividade acadêmica\n" +
+                `Título: ${title}\n` +
+                `Carga horária: ${aiSuggestedHours} horas\n` +
+                `Aluno: ${student.name}\n` +
+                "Instituição emissora: UFSJ",
+              is_certificate: true,
+              legible: true,
+              student_name_on_document: student.name,
+              student_name_matches: true,
+              issuer: "UFSJ",
+              activity_period: "Semestre vigente",
+              has_signature: true,
+              signature_verifiable: null,
+              certificate_type: "COMPLEMENTAR",
+              complementar_hour_type: aiSuggestedHourType,
+              title,
+              hours_on_document: aiSuggestedHours,
+              units: null,
+              reasons: [
+                "Documento legível e com assinatura.",
+                "A atividade corresponde ao tipo sugerido pela análise.",
+                "A carga horária indicada foi identificada no certificado.",
+              ],
+              valid: aiDecision === "APPROVED",
               confidence: Number((0.65 + (i % 30) / 100).toFixed(2)),
-              extractedHours: aiSuggestedHours,
-              extractedTitle: title,
+              suggested_hours: aiSuggestedHours,
+              already_approved_hours_same_type: 0,
               decision: aiDecision,
-              reasoning: "Análise baseada em template conhecido.",
+              model_used: "gemini-seed-test",
             }
+          : null;
+
+      const aiFeedback =
+        aiStatus === "COMPLETED"
+          ? [
+              "- Documento legível e com assinatura.",
+              "- A atividade corresponde ao tipo sugerido pela análise.",
+              "- A carga horária indicada foi identificada no certificado.",
+            ].join("\n")
           : aiStatus === "FAILED"
-            ? {
-                error: "Falha ao processar OCR do comprovante.",
-              }
+            ? "Não foi possível concluir a análise. Solicite uma revisão manual do certificado."
             : null;
 
       rows.push({
@@ -373,9 +424,10 @@ async function createCertificates(students: StudentSeed[], perStudent: number) {
             : null,
         userId: student.id,
         aiStatus,
-        aiSuggestedTitle: aiStatus === "COMPLETED" ? `${title} (IA)` : null,
+        aiSuggestedTitle: aiStatus === "COMPLETED" ? title : null,
         aiSuggestedHours: aiStatus === "COMPLETED" ? aiSuggestedHours : null,
-        aiFeedback: aiRaw ? JSON.stringify(aiRaw, null, 2) : null,
+        aiSuggestedHourType,
+        aiFeedback,
         aiDecision,
         aiRaw: aiRaw ?? Prisma.DbNull,
         createdAt,
@@ -400,6 +452,7 @@ async function createCertificates(students: StudentSeed[], perStudent: number) {
         aiStatus: "QUEUED",
         aiSuggestedTitle: null,
         aiSuggestedHours: null,
+        aiSuggestedHourType: null,
         aiFeedback: null,
         createdAt,
         updatedAt: createdAt,
