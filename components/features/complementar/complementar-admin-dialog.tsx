@@ -2,7 +2,7 @@
 
 import { EntityHistory } from "@/components/features/auditoria/entity-history";
 import * as React from "react";
-import type { ComplementarHourType } from "@prisma/client";
+import type { AiStatus, ComplementarHourType } from "@prisma/client";
 import { Save, Sparkles } from "lucide-react";
 import { notify } from "@/components/ds/feedback/notification";
 import { FileViewer } from "@/components/shared/file-viewer/file-viewer";
@@ -49,7 +49,7 @@ export type StudentReviewFile = {
   feedback?: string | null;
   fileUrl: string;
   createdAt: string | Date;
-  aiStatus?: "QUEUED" | "PROCESSING" | "COMPLETED" | "FAILED" | "NEEDS_REVIEW" | null;
+  aiStatus?: AiStatus | null;
   aiDecision?: "PENDING" | "APPROVED" | "REJECTED" | null;
   aiSuggestedTitle?: string | null;
   aiSuggestedHours?: number | null;
