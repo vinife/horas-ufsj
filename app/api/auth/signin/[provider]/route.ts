@@ -3,7 +3,7 @@ import { authProviderSchema } from "@/lib/schemas/auth.schema";
 import { NextResponse } from "next/server";
 
 export async function GET(
-  _req: Request,
+  req: Request,
   { params }: { params: Promise<{ provider: string }> },
 ) {
   const { provider } = await params;
@@ -13,6 +13,18 @@ export async function GET(
       { error: "Provedor de autenticação inválido." },
       { status: 400 },
     );
+  }
+
+  // Os cookies OAuth precisam ser enviados ao mesmo host que receberá o
+  // callback. AUTH_URL também é o redirect_uri registrado no Google.
+  const authUrl = process.env.AUTH_URL;
+  if (!authUrl) throw new Error("AUTH_URL não configurada");
+  const canonicalSignInUrl = new URL(
+    `/api/auth/signin/${provider}`,
+    authUrl,
+  );
+  if (new URL(req.url).origin !== canonicalSignInUrl.origin) {
+    return NextResponse.redirect(canonicalSignInUrl);
   }
 
   const strategy = getAuthStrategy(provider);

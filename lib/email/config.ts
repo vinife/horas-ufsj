@@ -39,7 +39,9 @@ export type SendConfig =
 export type MailboxConfig = {
   /** Identificador estável da caixa (registro de idempotência, lock, agendamento) */
   id: string;
-  modality: (typeof SUPPORTED_INBOX_MODALITIES)[number];
+  modality: InboxModality;
+  /** Conta Horas UFSJ autorizada a iniciar leitura manual nesta caixa. */
+  importerEmail: string;
   host: string;
   port: number;
   secure: boolean;
@@ -162,6 +164,7 @@ export function resolveInboxes(setting: InboxesSetting): InboxConfig {
     mailboxes.push({
       id,
       modality: modality as MailboxConfig["modality"],
+      importerEmail: box.importerEmail.trim().toLowerCase(),
       host: box.host,
       port: box.port,
       secure: box.secure,

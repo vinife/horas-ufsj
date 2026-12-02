@@ -7,7 +7,7 @@ import StudentDashboardLayout from "./StudentDashboardLayout";
 
 export default async function StudentPage() {
   const user = await getCurrentUser();
-  if (!user) redirect("/login");
+  if (!user) redirect("/api/auth/session/clear");
   if (user.role !== "student") redirect("/admin");
 
   return (

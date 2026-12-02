@@ -10,8 +10,9 @@ colunas ``ai*`` do certificado:
 (``aiFeedback``) e o resultado bruto (``aiRaw``) não entram: podem conter
 dados pessoais do documento.
 
-seq, prevHash, hash e occurredAt são preenchidos pelo trigger do banco
-(cadeia de hash): o worker não calcula nada disso.
+Análises da fila temporária `avaliacao-ia` também são gravadas para
+`AiEvaluationReview`, na mesma transação do resultado. seq, prevHash, hash e
+occurredAt são preenchidos pelo trigger do banco (cadeia de hash).
 """
 
 from __future__ import annotations
@@ -30,6 +31,7 @@ INSERT INTO "AuditLog"
   ("id", "actorType", "actorLabel", "action", "entityType", "entityId", "changes", "metadata", "outcome")
 VALUES (%s, 'worker', %s, %s, 'Certificate', %s, %s, %s, %s);
 """
+_INSERT_ENTITY_SQL = _INSERT_SQL.replace("'Certificate'", "%s")
 
 
 def ai_changes(before: dict[str, Any] | None, after: dict[str, Any]) -> dict[str, dict[str, Any]]:
@@ -53,19 +55,19 @@ def insert_audit(
     changes: dict[str, Any],
     metadata: dict[str, Any],
     outcome: str = "success",
+    entity_type: str = "Certificate",
 ) -> None:
-    cursor.execute(
-        _INSERT_SQL,
-        (
-            f"ia_{uuid.uuid4().hex}",
-            ACTOR_LABEL,
-            action,
-            certificate_id,
-            Json(changes) if changes else None,
-            Json(metadata),
-            outcome,
-        ),
+    base = (f"ia_{uuid.uuid4().hex}", ACTOR_LABEL, action)
+    detail = (
+        certificate_id,
+        Json(changes) if changes else None,
+        Json(metadata),
+        outcome,
     )
+    if entity_type == "Certificate":
+        cursor.execute(_INSERT_SQL, (*base, *detail))
+    else:
+        cursor.execute(_INSERT_ENTITY_SQL, (*base, entity_type, *detail))
 
 
 def short_reason(message: str) -> str:

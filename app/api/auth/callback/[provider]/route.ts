@@ -10,6 +10,7 @@ import {
   normalizeEmail,
 } from "@/lib/auth/access-control";
 import { getAuthStrategy } from "@/lib/auth/auth-factory";
+import { GoogleOAuthSessionError } from "@/lib/auth/strategies/google-strategy";
 import {
   EMPTY_ADMIN_PERMISSIONS,
   toAdminPermissions,
@@ -113,6 +114,13 @@ async function handleCallback(
     profile = await strategy.validateCallback(req);
   } catch (error) {
     await auditLoginFailure(provider, "provider-error");
+    if (error instanceof GoogleOAuthSessionError) {
+      const url = new URL("/login", BASE_URL);
+      url.searchParams.set("error", "oauth-session-expired");
+      const res = NextResponse.redirect(url);
+      clearGoogleCookies(res);
+      return res;
+    }
     throw error;
   }
 

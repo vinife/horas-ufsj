@@ -53,6 +53,10 @@ class Config:
         load_dotenv()
 
         self.redis_url = _env_str("REDIS_URL", "redis://localhost:6379")
+        self.ai_email_evaluation_enabled = (
+            os.getenv("AI_EMAIL_EVALUATION_ENABLED", "false").strip().lower() == "true"
+            and os.getenv("NODE_ENV", "").strip().lower() != "production"
+        )
         # Precisa ser igual ao QUEUE_NAME de horas-ufsj/lib/queue.ts
         self.queue_name = _env_str("QUEUE_NAME", "certificados")
         self.drive_service_account_file = os.getenv(

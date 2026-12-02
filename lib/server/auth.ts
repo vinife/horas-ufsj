@@ -6,7 +6,7 @@ import {
 } from "@/lib/auth/permissions";
 import { setContextActor } from "@/lib/audit/context";
 import { db } from "@/lib/db";
-import { getSession, type SessionPayload } from "@/lib/session";
+import { deleteSession, getSession, type SessionPayload } from "@/lib/session";
 import { cookies } from "next/headers";
 import { cache } from "react";
 import { forbidden, unauthorized } from "./errors";
@@ -36,6 +36,15 @@ export const getCurrentSession = cache(
 export async function requireSession(): Promise<SessionPayload> {
   const session = await getCurrentSession();
   if (!session) throw unauthorized();
+  const user = await db.user.findUnique({
+    where: { id: session.sub },
+    select: { id: true },
+  });
+  if (!user) {
+    const sessionId = (await cookies()).get(SESSION_COOKIE)?.value;
+    if (sessionId) await deleteSession(sessionId);
+    throw unauthorized();
+  }
   // Quem está agindo, para a auditoria e os logs desta requisição.
   setContextActor({ type: "user", id: session.sub, label: session.name ?? session.email ?? session.sub });
   return session;
@@ -43,7 +52,8 @@ export async function requireSession(): Promise<SessionPayload> {
 
 export async function requireStudent(): Promise<SessionPayload> {
   const session = await requireSession();
-  if (session.role !== "student") throw forbidden();
+  const user = await db.user.findUnique({ where: { id: session.sub }, select: { role: true } });
+  if (user?.role !== "STUDENT") throw forbidden();
   return session;
 }
 
@@ -75,8 +85,6 @@ export async function requireAdmin(
   permission?: AdminPermission,
 ): Promise<AdminContext> {
   const session = await requireSession();
-  if (session.role !== "admin") throw forbidden();
-
   const user = await getApprovedAdmin(session.sub);
   if (!user) throw forbidden();
   if (user.accessStatus !== "APPROVED") throw forbidden("Conta sem aprovação.");
@@ -96,7 +104,8 @@ export async function requireOwnerOrAdmin(
   permission: AdminPermission,
 ): Promise<SessionPayload> {
   const session = await requireSession();
-  if (session.role === "student") {
+  const user = await db.user.findUnique({ where: { id: session.sub }, select: { role: true } });
+  if (user?.role === "STUDENT") {
     if (session.sub !== ownerId) throw forbidden();
     return session;
   }

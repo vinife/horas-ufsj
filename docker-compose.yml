@@ -50,8 +50,8 @@ services:
       retries: 10
     logging: *logging
 
-  # Redis das filas BullMQ (certificados, send-mail, scheduled-emails,
-  # mail-inbox). Sem portas publicadas.
+  # Redis das filas BullMQ (certificados, avaliacao-ia, e-mail e backup).
+  # Sem portas publicadas.
   redis:
     image: redis:7-alpine
     container_name: ufsj_redis
@@ -147,7 +147,7 @@ services:
         condition: service_healthy
     logging: *logging
 
-  # Worker de IA (Python): consome a fila "certificados" e grava ai* no banco.
+  # Worker de IA (Python): consome "certificados" e, só fora de produção quando habilitado, "avaliacao-ia".
   # Recebe só as variáveis de que precisa (menor privilégio).
   worker:
     build: ./worker-ia
@@ -155,6 +155,7 @@ services:
     container_name: ufsj_worker
     restart: unless-stopped
     environment:
+      NODE_ENV: production
       # Sem "?schema=public": o libpq (psycopg2) rejeita esse parâmetro.
       DATABASE_URL: *app-postgres-url
       REDIS_URL: redis://redis:6379
@@ -167,6 +168,7 @@ services:
       GEMINI_FALLBACK_MODEL: ${GEMINI_FALLBACK_MODEL:-}
       GEMINI_THINKING_LEVEL: ${GEMINI_THINKING_LEVEL:-LOW}
       AI_MIN_CONFIDENCE: ${AI_MIN_CONFIDENCE:-0.6}
+      AI_EMAIL_EVALUATION_ENABLED: ${AI_EMAIL_EVALUATION_ENABLED:-false}
     # Dá tempo para terminar a chamada ao Gemini em andamento ao parar/atualizar.
     stop_grace_period: 90s
     healthcheck: *alive-healthcheck

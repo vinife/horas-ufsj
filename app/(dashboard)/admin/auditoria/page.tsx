@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Auditoria — Horas UFSJ" };
  */
 export default async function AuditoriaPage() {
   const user = await getCurrentUser();
-  if (!user) redirect("/login?callbackUrl=/admin/auditoria");
+  if (!user) redirect("/api/auth/session/clear");
   if (user.role !== "admin") redirect("/student");
   if (user.accessStatus !== "APPROVED" || !user.permissions.canViewAuditLog) redirect("/admin");
 

@@ -31,9 +31,9 @@ const SUPPORTED = new Set<InboxModality>(SUPPORTED_INBOX_MODALITIES);
 
 const DESCRIPTIONS: Record<InboxModality, string> = {
   COMPLEMENTAR:
-    "Certificados enviados por e-mail viram envios de horas complementares do aluno remetente e seguem para a pré-análise automática.",
-  EXTENSAO: "A leitura de certificados de extensão por e-mail ainda não está disponível.",
-  ESTAGIO: "A leitura de documentos de estágio por e-mail ainda não está disponível.",
+    "Pedidos recebidos viram certificados de horas complementares e seguem para análise automática.",
+  EXTENSAO: "Pedidos recebidos criam projetos ou certificados de extensão conforme as regras da aba.",
+  ESTAGIO: "Pedidos recebidos criam submissões ou documentos de estágio conforme as regras da aba.",
 };
 
 function InboxCard({
@@ -69,6 +69,14 @@ function InboxCard({
             disabled={!supported}
           />
         )}
+      />
+
+      <TextField
+        label="Conta do sistema autorizada a importar"
+        placeholder={modality === "COMPLEMENTAR" ? "atvcomp_ccomp@ufsj.edu.br" : modality === "EXTENSAO" ? "extensao_ccomp@ufsj.edu.br" : "estagio_ccomp@ufsj.edu.br"}
+        autoComplete="off"
+        error={errors?.importerEmail?.message}
+        {...register(`boxes.${modality}.importerEmail`)}
       />
 
       <fieldset disabled={!supported || !enabled} className="flex flex-col gap-5 disabled:opacity-60">

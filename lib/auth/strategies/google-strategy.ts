@@ -2,6 +2,13 @@
 import * as client from "openid-client";
 import { AuthStrategy, UserProfile } from "../types";
 
+export class GoogleOAuthSessionError extends Error {
+  constructor() {
+    super("State/PKCE ausentes na autenticação Google");
+    this.name = "GoogleOAuthSessionError";
+  }
+}
+
 export class GoogleStrategy implements AuthStrategy {
   private config: client.Configuration | null = null;
 
@@ -61,7 +68,7 @@ export class GoogleStrategy implements AuthStrategy {
     const nonce = cookies["oauth_nonce_google"];
     const code_verifier = cookies["oauth_pkce_google"];
     if (!state || !code_verifier) {
-      throw new Error("State/PKCE ausentes na autenticação Google");
+      throw new GoogleOAuthSessionError();
     }
 
     const currentUrl = new URL(

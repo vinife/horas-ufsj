@@ -17,6 +17,7 @@ import { getAdminNotificationCountsAction } from "@/app/actions/admin/notificati
 import { signOutAction } from "@/app/actions/auth";
 import { unwrap } from "@/lib/action-result";
 import { useAuth } from "@/components/providers/auth-provider";
+import { EmailImportPanel } from "@/components/features/email-rules/email-import-panel";
 
 const TABS = [
   {
@@ -223,16 +224,29 @@ export default function AdminDashboardPage() {
           ) : null}
 
           {activeTabId === "Complementar" && (
-            <AdminCard
-              title="Atividades complementares"
-              uploadType="complementar"
-            />
+            <div className="flex min-h-0 flex-col gap-3">
+              {authUser?.permissions.canManageComplementar ? <EmailImportPanel modality="COMPLEMENTAR" /> : null}
+              {authUser?.permissions.canManageComplementar ? (
+                <div className="flex justify-end">
+                  <Button asChild intent="tertiary">
+                    <Link href="/admin/avaliacao-ia">Avaliar respostas da IA</Link>
+                  </Button>
+                </div>
+              ) : null}
+              <AdminCard title="Atividades complementares" uploadType="complementar" />
+            </div>
           )}
           {activeTabId === "Extensão" && (
-            <ExtensionAdminCard title="Projetos de extensão" />
+            <div className="flex min-h-0 flex-col gap-3">
+              {authUser?.permissions.canManageExtensao ? <EmailImportPanel modality="EXTENSAO" /> : null}
+              <ExtensionAdminCard title="Projetos de extensão" />
+            </div>
           )}
           {activeTabId === "Estágio" && (
-            <InternshipAdminCard title="Estágios" />
+            <div className="flex min-h-0 flex-col gap-3">
+              {authUser?.permissions.canManageEstagio ? <EmailImportPanel modality="ESTAGIO" /> : null}
+              <InternshipAdminCard title="Estágios" />
+            </div>
           )}
           {activeTabId === "Usuarios" && <UsersCard title="Usuários" />}
         </PageContainer>

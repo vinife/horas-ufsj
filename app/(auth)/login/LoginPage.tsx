@@ -63,6 +63,11 @@ export default function LoginPage({ demoLogin = false }: { demoLogin?: boolean }
         "Conta sem acesso",
         "Peça a liberação a um responsável pelo sistema.",
       );
+    } else if (errorCode === "oauth-session-expired") {
+      notify.error(
+        "Não foi possível concluir o login Google",
+        "Inicie o login novamente. Confira se está acessando pelo endereço configurado em AUTH_URL.",
+      );
     }
 
     shownErrorRef.current = errorCode;

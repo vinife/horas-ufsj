@@ -50,6 +50,11 @@ Mudou o `schema.prisma` ou o enum? Ajuste o worker **no mesmo commit**.
    do banco — o worker não calcula hash. A tabela é só de inserção: não faça
    `UPDATE`/`DELETE` nela.
 
+A ferramenta temporária de avaliação também publica `{evaluation_id}` na fila
+`avaliacao-ia` quando `AI_EMAIL_EVALUATION_ENABLED=true` fora de produção. Essa
+fila analisa anexos armazenados em `AiEvaluationReview` pelo mesmo Gemini e pelas
+mesmas regras, sem criar nem alterar certificados oficiais.
+
 Heartbeat: `src/heartbeat.py` grava `worker-ia:heartbeat` no Redis (expira em 30 s, lido
 em Configurações → Status) e toca `/tmp/alive` a cada 10 s (healthcheck do Docker).
 Logs: uma linha JSON por evento (`src/logging_setup.py`, com `jobId` durante o job).

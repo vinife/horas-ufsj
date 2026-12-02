@@ -24,6 +24,12 @@ To learn more about Next.js, take a look at the following resources:
 
 You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
 
+## Avaliação temporária da IA por e-mail
+
+Em ambiente local, `AI_EMAIL_EVALUATION_ENABLED=true` habilita a tela **Avaliar respostas da IA** na aba Complementar. O admin conecta a caixa que usa para tratar os pedidos pelo Google OAuth; pode ser uma conta Gmail pessoal, mesmo que não termine em `@ufsj.edu.br`. O acesso pede somente `gmail.readonly`. A importação pega até 100 mensagens recentes de `@aluno.ufsj.edu.br` e também mensagens enviadas pela própria conta conectada para permitir um teste pessoal. Cada anexo compatível gera uma amostra temporária no banco, sem criar pedido oficial de aluno, e é enviado à fila `avaliacao-ia`. O worker usa o mesmo Gemini, as regras de horas e o limite de confiança do fluxo normal. A tela exibe a resposta enviada no tópico e permite comparar ou corrigir manualmente o parecer. As amostras e contagens ficam compartilhadas com outros admins que tenham permissão de horas complementares.
+
+Habilite a Gmail API no projeto Google Cloud, cadastre `${AUTH_URL}/api/admin/ai-evaluation/callback` como URI de redirecionamento e inclua a conta Gmail de teste no consentimento OAuth. Configure `SETTINGS_ENCRYPTION_KEY` para cifrar o token renovável no Redis. Para o worker local consumir a fila, inicie-o com o mesmo `.env` habilitado. No compose de produção, a fila fica desligada e a ferramenta permanece indisponível, mesmo que a variável esteja ligada. A remoção está isolada à rota `app/(dashboard)/admin/avaliacao-ia`, arquivos `ai-evaluation`, rotas OAuth, serviço, fila e worker, tabela `AiEvaluationReview` e migration.
+
 ## Docker (produção)
 
 Runtime e gerenciador de pacotes: **Bun** (instalação, build e execução; as imagens não
@@ -36,7 +42,7 @@ têm Node). O monorepo tem quatro imagens próprias: app Next.js, mail-worker e 
 | `caddy` | proxy reverso com HTTPS automático (Let's Encrypt) | **80, 443, 443/udp** |
 | `web` | app Next.js (porta 3000 só na rede interna) | — |
 | `postgres` | banco | — |
-| `redis` | filas BullMQ (`certificados`, `send-mail`, `scheduled-emails`, `mail-inbox`, `settings-test-mail`, `db-backup`) | — |
+| `redis` | filas BullMQ (`certificados`, `avaliacao-ia` temporária, `send-mail`, `scheduled-emails`, `mail-inbox`, `settings-test-mail`, `db-backup`) | — |
 | `migrate` | `prisma migrate deploy` + papel `horas_app` (`scripts/db-provision.ts`) e termina | — |
 | `worker` | worker de IA | — |
 | `mail-worker` | todo o tráfego de e-mail: envio SMTP, e-mails agendados e leitura IMAP | — |

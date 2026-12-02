@@ -105,6 +105,117 @@ class Database:
             logger.warning("Não foi possível ler a configuração de horas: %s", exc)
             return None
 
+    # ------------------------------------------------------------------
+    # Amostras da ferramenta temporária de avaliação por e-mail
+    # ------------------------------------------------------------------
+    def _get_ai_evaluation(self, evaluation_id: str) -> dict[str, Any] | None:
+        with self._connect() as conn, conn.cursor() as cursor:
+            cursor.execute(
+                '''SELECT "id", "studentName", "studentEmail", "subject", "fileName",
+                          "mimeType", "fileBytes", "aiStatus"
+                   FROM "AiEvaluationReview" WHERE "id" = %s;''',
+                (evaluation_id,),
+            )
+            row = cast(dict[str, Any] | None, cursor.fetchone())
+            if row and row.get("fileBytes") is not None:
+                row["fileBytes"] = bytes(row["fileBytes"])
+            return row
+
+    async def get_ai_evaluation(self, evaluation_id: str) -> dict[str, Any] | None:
+        return await asyncio.to_thread(self._get_ai_evaluation, evaluation_id)
+
+    def _set_ai_evaluation_status(self, evaluation_id: str, status: str, feedback: str | None = None) -> None:
+        with self._connect() as conn, conn.cursor() as cursor:
+            cursor.execute(
+                '''UPDATE "AiEvaluationReview"
+                   SET "aiStatus" = %s, "aiFeedback" = %s, "updatedAt" = NOW()
+                   WHERE "id" = %s;''',
+                (status, feedback, evaluation_id),
+            )
+
+    async def set_ai_evaluation_status(self, evaluation_id: str, status: str, feedback: str | None = None) -> None:
+        await asyncio.to_thread(self._set_ai_evaluation_status, evaluation_id, status, feedback)
+
+    def _save_ai_evaluation_result(
+        self,
+        evaluation_id: str,
+        *,
+        decision: str,
+        title: str | None,
+        hours: int | None,
+        hour_type: str | None,
+        feedback: str | None,
+        raw: dict[str, Any],
+        job_id: str | None = None,
+    ) -> None:
+        fields = ("aiStatus", "aiDecision", "aiSuggestedHours", "aiSuggestedHourType")
+        with self._connect() as conn, conn.cursor() as cursor:
+            cursor.execute(
+                '''SELECT "aiStatus", "aiDecision", "aiSuggestedHours", "aiSuggestedHourType"
+                   FROM "AiEvaluationReview" WHERE "id" = %s FOR UPDATE;''',
+                (evaluation_id,),
+            )
+            before = cursor.fetchone()
+            if before is None:
+                return
+            cursor.execute(
+                '''UPDATE "AiEvaluationReview"
+                   SET "aiStatus" = 'COMPLETED', "aiDecision" = %s, "aiSuggestedTitle" = %s,
+                       "aiSuggestedHours" = %s, "aiSuggestedHourType" = %s,
+                       "aiFeedback" = %s, "aiRaw" = %s, "updatedAt" = NOW()
+                   WHERE "id" = %s;''',
+                (decision, title, hours, hour_type, feedback, Json(raw), evaluation_id),
+            )
+            after = {
+                "aiStatus": "COMPLETED",
+                "aiDecision": decision,
+                "aiSuggestedHours": hours,
+                "aiSuggestedHourType": hour_type,
+            }
+            changes = {
+                field: {"before": before[field], "after": after[field]}
+                for field in fields
+                if before[field] != after[field]
+            }
+            insert_audit(
+                cursor,
+                action="ai.evaluation.analysis.complete",
+                certificate_id=evaluation_id,
+                changes=changes,
+                metadata={"jobId": job_id, "model": raw.get("model_used")},
+                entity_type="AiEvaluationReview",
+            )
+
+    async def save_ai_evaluation_result(self, evaluation_id: str, **kwargs: Any) -> None:
+        await asyncio.to_thread(self._save_ai_evaluation_result, evaluation_id, **kwargs)
+
+    def _mark_ai_evaluation_failed(self, evaluation_id: str, message: str, job_id: str | None = None) -> None:
+        with self._connect() as conn, conn.cursor() as cursor:
+            cursor.execute(
+                '''SELECT "aiStatus" FROM "AiEvaluationReview" WHERE "id" = %s FOR UPDATE;''',
+                (evaluation_id,),
+            )
+            before = cursor.fetchone()
+            if before is None:
+                return
+            cursor.execute(
+                '''UPDATE "AiEvaluationReview" SET "aiStatus" = 'FAILED', "aiFeedback" = %s,
+                   "updatedAt" = NOW() WHERE "id" = %s;''',
+                (message[:1000], evaluation_id),
+            )
+            insert_audit(
+                cursor,
+                action="ai.evaluation.analysis.fail",
+                certificate_id=evaluation_id,
+                changes={"aiStatus": {"before": before["aiStatus"], "after": "FAILED"}},
+                metadata={"jobId": job_id, "reason": short_reason(message)},
+                outcome="error",
+                entity_type="AiEvaluationReview",
+            )
+
+    async def mark_ai_evaluation_failed(self, evaluation_id: str, message: str, job_id: str | None = None) -> None:
+        await asyncio.to_thread(self._mark_ai_evaluation_failed, evaluation_id, message, job_id)
+
     def _get_approved_hours_by_type(
         self, user_id: str, hour_type: str, exclude_certificate_id: str
     ) -> int:
@@ -131,6 +242,18 @@ class Database:
         return await asyncio.to_thread(
             self._get_approved_hours_by_type, user_id, hour_type, exclude_certificate_id
         )
+
+    def _get_user_id_by_email(self, email: str) -> str | None:
+        with self._connect() as conn, conn.cursor() as cursor:
+            cursor.execute(
+                'SELECT "id" FROM "User" WHERE LOWER("email") = LOWER(%s) AND "role" = \'STUDENT\' LIMIT 1;',
+                (email,),
+            )
+            row = cursor.fetchone()
+            return str(row["id"]) if row else None
+
+    async def get_user_id_by_email(self, email: str) -> str | None:
+        return await asyncio.to_thread(self._get_user_id_by_email, email)
 
     # ------------------------------------------------------------------
     # Escrita do resultado

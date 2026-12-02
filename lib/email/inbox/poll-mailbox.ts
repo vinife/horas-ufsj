@@ -5,12 +5,20 @@ import { enqueueCertificate } from "@/lib/queue";
 import { getRedis } from "@/lib/redis";
 import { DomainError } from "@/lib/server/errors";
 import { createComplementarCertificate } from "@/lib/server/services/uploads";
+import { enqueueCertificateOrFlag } from "@/lib/server/services/uploads";
+import { assertCanUploadExtensionCertificate, createExtensionProject, uploadExtensionCertificate } from "@/lib/server/services/extensions";
+import { createInternship, findInternshipForDocumentUpload, resubmitInternship, uploadInternshipDocument } from "@/lib/server/services/internships";
+import { extensionProjectFormSchema } from "@/lib/schemas/extension.schema";
+import type { SessionPayload } from "@/lib/session";
+import type { InternshipDocumentKind } from "@prisma/client";
+import { classifyEmail, type EmailRuleAction, type EmailRuleMessage } from "./rules";
 import type { MailboxConfig } from "../config";
 import { createLogger } from "../logger";
 import { recordInboxRun } from "../status";
 import { connectImap, disconnectImap } from "./imap-client";
 import {
   processMessage,
+  idempotencyKey,
   type InboxDeps,
   type InboundRecord,
   type ProcessOutcome,
@@ -27,10 +35,11 @@ const recordSelect = {
   status: true,
   attempts: true,
   certificateIds: true,
+  createdRecordIds: true,
 } as const;
 
 /** Implementação real das dependências (Prisma, Drive, BullMQ). */
-function createDeps(markSeen: (uid: number) => Promise<void>): InboxDeps {
+function createDeps(mailbox: MailboxConfig, markSeen: (uid: number) => Promise<void>): InboxDeps {
   return {
     log,
     markSeen,
@@ -99,8 +108,140 @@ function createDeps(markSeen: (uid: number) => Promise<void>): InboxDeps {
         throw error;
       }
     },
+    classifyEmail: async (message: EmailRuleMessage) => {
+      const row = await db.mailClassificationRuleSet.findUnique({
+        where: { key: mailbox.modality },
+        select: { rules: true },
+      });
+      return Array.isArray(row?.rules)
+        ? classifyEmail(row.rules as never, message)?.action ?? null
+        : null;
+    },
+    createEmailRecord: (input) => createEmailRecord(mailbox, input),
     enqueueCertificate,
   };
+}
+
+function syntheticStudentSession(student: { id: string; name: string | null; email: string }): SessionPayload {
+  return {
+    sub: student.id,
+    name: student.name ?? undefined,
+    email: student.email,
+    provider: "institucional",
+    role: "student",
+  };
+}
+
+function labeledProjectFields(body: string) {
+  const fields: Record<string, string> = {};
+  const aliases: Record<string, string> = {
+    titulo: "title",
+    coordenador: "coordinatorName",
+    "e-mail do coordenador": "coordinatorEmail",
+    "email do coordenador": "coordinatorEmail",
+    instituicao: "coordinatorInstitution",
+    instituição: "coordinatorInstitution",
+    "plano de trabalho": "workPlan",
+  };
+  let current: string | null = null;
+  for (const line of body.split(/\r?\n/)) {
+    const match = line.match(/^\s*([^:]{2,50})\s*:\s*(.*)$/);
+    const key = match?.[1]?.trim().toLocaleLowerCase();
+    if (key && aliases[key]) {
+      current = aliases[key];
+      fields[current] = match?.[2]?.trim() ?? "";
+    } else if (current && line.trim()) {
+      fields[current] = `${fields[current]}\n${line.trim()}`.trim();
+    }
+  }
+  return fields;
+}
+
+async function createEmailRecord(
+  mailbox: MailboxConfig,
+  input: {
+    action: EmailRuleAction;
+    student: { id: string; name: string | null; email: string };
+    subject: string;
+    body: string;
+    file?: { fileName: string; mimeType: string; buffer: Buffer };
+  },
+): Promise<{ ok: true; id: string } | { ok: false; reason: string }> {
+  const session = syntheticStudentSession(input.student);
+  const file = input.file
+    ? new File([new Uint8Array(input.file.buffer)], input.file.fileName, { type: input.file.mimeType })
+    : null;
+  try {
+    switch (input.action) {
+      case "COMPLEMENTAR_CERTIFICATE": {
+        if (!file) return { ok: false, reason: "O pedido de horas complementares exige um anexo." };
+        const created = await createComplementarCertificate({
+          userId: input.student.id,
+          folderName: input.student.name ?? input.student.email.split("@")[0],
+          title: file.name.replace(/\.[^.]+$/, "") || input.subject || "Certificado",
+          fileName: file.name,
+          mimeType: file.type,
+          buffer: Buffer.from(await file.arrayBuffer()),
+          source: "EMAIL",
+        });
+        await enqueueCertificateOrFlag(created.id);
+        return { ok: true, id: created.id };
+      }
+      case "EXTENSION_PROJECT": {
+        const parsed = extensionProjectFormSchema.safeParse(labeledProjectFields(input.body));
+        if (!parsed.success) return { ok: false, reason: "O e-mail precisa conter Título, Coordenador, E-mail do coordenador, Instituição e Plano de trabalho." };
+        const project = await createExtensionProject(session, parsed.data);
+        return { ok: true, id: project.id };
+      }
+      case "EXTENSION_CERTIFICATE": {
+        if (!file) return { ok: false, reason: "O certificado de extensão precisa estar anexado." };
+        const projects = await db.extensionProject.findMany({
+          where: {
+            userId: input.student.id,
+            status: "ACTIVE",
+            OR: [{ certificate: { is: null } }, { certificate: { is: { status: "REJECTED" } } }],
+          },
+          select: { id: true },
+          take: 2,
+        });
+        if (projects.length !== 1) return { ok: false, reason: "Não foi possível identificar um único projeto ativo para vincular o certificado." };
+        const project = await assertCanUploadExtensionCertificate(input.student.id, projects[0].id);
+        const updatedProject = await uploadExtensionCertificate(session, project, file);
+        if (!updatedProject.certificate?.id) return { ok: false, reason: "O certificado não foi vinculado ao projeto." };
+        return { ok: true, id: updatedProject.certificate.id };
+      }
+      case "INTERNSHIP_INITIAL": {
+        if (!file) return { ok: false, reason: "O pedido inicial de estágio precisa conter o termo de compromisso." };
+        const internship = await createInternship(session, file);
+        return { ok: true, id: internship.id };
+      }
+      case "INTERNSHIP_EXTENSION": {
+        if (!file) return { ok: false, reason: "O pedido de aditivo precisa conter o documento anexado." };
+        const internship = await resubmitInternship(session, file);
+        return { ok: true, id: internship.id };
+      }
+      case "INTERNSHIP_PARTIAL_REPORT":
+      case "INTERNSHIP_COMPLETION_TERM":
+      case "INTERNSHIP_FINAL_REPORT":
+      case "INTERNSHIP_TERMINATION_TERM": {
+        if (!file) return { ok: false, reason: "O documento de estágio precisa estar anexado." };
+        const kind = {
+          INTERNSHIP_PARTIAL_REPORT: "PARTIAL_REPORT",
+          INTERNSHIP_COMPLETION_TERM: "COMPLETION_TERM",
+          INTERNSHIP_FINAL_REPORT: "FINAL_REPORT",
+          INTERNSHIP_TERMINATION_TERM: "TERMINATION_TERM",
+        }[input.action] as InternshipDocumentKind;
+        const internship = await findInternshipForDocumentUpload(input.student.id);
+        const document = await uploadInternshipDocument(session, internship, kind, file);
+        return { ok: true, id: document.id };
+      }
+      default:
+        return { ok: false, reason: `Ação ${input.action} não é aceita na caixa ${mailbox.modality}.` };
+    }
+  } catch (error) {
+    if (error instanceof DomainError && error.status < 500) return { ok: false, reason: error.message };
+    throw error;
+  }
 }
 
 /** Garante uma única leitura por caixa por vez, mesmo com várias réplicas. */
@@ -125,6 +266,34 @@ async function withMailboxLock<T>(mailboxId: string, run: () => Promise<T>) {
 
 export type PollSummary = Record<ProcessOutcome, number> & { total: number };
 
+export async function reprocessReviewedEmail(mailbox: MailboxConfig, inboundEmailId: string) {
+  const record = await db.inboundEmail.findUnique({
+    where: { id: inboundEmailId },
+    select: { id: true, mailboxId: true, uid: true, uidValidity: true, status: true },
+  });
+  if (!record || record.mailboxId !== mailbox.id || record.status !== "NEEDS_REVIEW") {
+    throw new DomainError("O e-mail não está mais aguardando revisão.", 409);
+  }
+
+  const client = await connectImap(mailbox);
+  try {
+    const lock = await client.getMailboxLock(mailbox.folder);
+    try {
+      const currentUidValidity = client.mailbox?.uidValidity ?? BigInt(0);
+      if (currentUidValidity !== record.uidValidity) {
+        throw new DomainError("A caixa foi reorganizada; o e-mail não pode ser recuperado pelo identificador salvo.", 409);
+      }
+      await client.messageFlagsRemove(String(record.uid), ["\\Seen"], { uid: true });
+      await db.inboundEmail.update({ where: { id: record.id }, data: { status: "PROCESSING" } });
+    } finally {
+      lock.release();
+    }
+  } finally {
+    await disconnectImap(client);
+  }
+  return pollMailbox(mailbox);
+}
+
 export async function pollMailbox(mailbox: MailboxConfig): Promise<PollSummary | null> {
   try {
     const result = await pollMailboxOnce(mailbox);
@@ -144,6 +313,7 @@ async function pollMailboxOnce(mailbox: MailboxConfig): Promise<PollSummary | nu
       enqueued: 0,
       rejected: 0,
       failed: 0,
+      review: 0,
       "gave-up": 0,
     };
     const client = await connectImap(mailbox);
@@ -152,7 +322,7 @@ async function pollMailboxOnce(mailbox: MailboxConfig): Promise<PollSummary | nu
       try {
         const uidValidity = client.mailbox ? client.mailbox.uidValidity : BigInt(0);
         const uids = (await client.search({ seen: false }, { uid: true })) || [];
-        const deps = createDeps(async (uid) => {
+        const deps = createDeps(mailbox, async (uid) => {
           await client.messageFlagsAdd(String(uid), ["\\Seen"], { uid: true });
         });
 
@@ -165,25 +335,24 @@ async function pollMailboxOnce(mailbox: MailboxConfig): Promise<PollSummary | nu
               { envelope: true },
               { uid: true },
             );
+            const incoming = {
+              uid,
+              uidValidity,
+              messageId: head ? head.envelope?.messageId : null,
+              loadSource: async () => {
+                const full = await client.fetchOne(String(uid), { source: true }, { uid: true });
+                if (!full || !full.source) throw new Error("Não foi possível baixar o e-mail.");
+                return full.source;
+              },
+            };
+            const stableMessageId = idempotencyKey(mailbox, incoming);
+            const storedReview = await db.inboundEmail.findUnique({
+              where: { mailboxId_messageId: { mailboxId: mailbox.id, messageId: stableMessageId } },
+              select: { reviewBodyOverride: true },
+            });
             const outcome = await processMessage(
               mailbox,
-              {
-                uid,
-                uidValidity,
-                messageId: head ? head.envelope?.messageId : null,
-                loadSource: async () => {
-                  // `source` usa BODY.PEEK: baixar não marca como lido.
-                  const full = await client.fetchOne(
-                    String(uid),
-                    { source: true },
-                    { uid: true },
-                  );
-                  if (!full || !full.source) {
-                    throw new Error("Não foi possível baixar o e-mail.");
-                  }
-                  return full.source;
-                },
-              },
+              { ...incoming, bodyOverride: storedReview?.reviewBodyOverride },
               deps,
             );
             summary[outcome] += 1;

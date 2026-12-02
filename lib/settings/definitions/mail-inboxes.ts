@@ -6,7 +6,13 @@ export const INBOX_MODALITIES = ["COMPLEMENTAR", "EXTENSAO", "ESTAGIO"] as const
 export type InboxModality = (typeof INBOX_MODALITIES)[number];
 
 /** Modalidades cuja caixa o mail-worker já sabe importar. */
-export const SUPPORTED_INBOX_MODALITIES = ["COMPLEMENTAR"] as const satisfies readonly InboxModality[];
+export const SUPPORTED_INBOX_MODALITIES = INBOX_MODALITIES satisfies readonly InboxModality[];
+
+export const DEFAULT_IMPORTER_EMAILS: Record<InboxModality, string> = {
+  COMPLEMENTAR: "atvcomp_ccomp@ufsj.edu.br",
+  EXTENSAO: "extensao_ccomp@ufsj.edu.br",
+  ESTAGIO: "estagio_ccomp@ufsj.edu.br",
+};
 
 export const INBOX_MODALITY_LABELS: Record<InboxModality, string> = {
   COMPLEMENTAR: "Horas complementares",
@@ -18,6 +24,7 @@ export const MIN_POLL_INTERVAL_SEC = 10;
 
 const inboxSchema = z.object({
   enabled: z.boolean(),
+  importerEmail: z.union([z.string().trim().email(), z.literal("")]),
   host: z.string().trim().max(255),
   port: z
     .number({ error: "Informe a porta." })
@@ -51,9 +58,10 @@ export const inboxesSettingSchema = z.object({
 export type InboxSetting = z.infer<typeof inboxSchema>;
 export type InboxesSetting = z.infer<typeof inboxesSettingSchema>;
 
-function defaultBox(): InboxSetting {
+function defaultBox(modality: InboxModality): InboxSetting {
   return {
     enabled: false,
+    importerEmail: DEFAULT_IMPORTER_EMAILS[modality],
     host: "",
     port: 993,
     secure: true,
@@ -90,7 +98,11 @@ export const inboxesSetting: SettingDefinition<InboxesSetting> = {
   defaults: () => ({
     requireSenderAuth: true,
     authservId: "",
-    boxes: { COMPLEMENTAR: defaultBox(), EXTENSAO: defaultBox(), ESTAGIO: defaultBox() },
+    boxes: {
+      COMPLEMENTAR: defaultBox("COMPLEMENTAR"),
+      EXTENSAO: defaultBox("EXTENSAO"),
+      ESTAGIO: defaultBox("ESTAGIO"),
+    },
   }),
   envFallback: (env) => {
     const legacy = legacyComplementarBox(envString(env, "IMAP_MAILBOXES"));

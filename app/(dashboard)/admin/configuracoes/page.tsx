@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Configurações — Horas UFSJ" };
  */
 export default async function SettingsPage() {
   const user = await getCurrentUser();
-  if (!user) redirect("/login?callbackUrl=/admin/configuracoes");
+  if (!user) redirect("/api/auth/session/clear");
   if (user.role !== "admin") redirect("/student");
   if (user.accessStatus !== "APPROVED" || !user.permissions.canManageUsers) redirect("/admin");
 

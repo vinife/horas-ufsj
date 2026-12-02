@@ -6,6 +6,7 @@ import {
 import type { MailboxConfig } from "../config";
 import type { Logger } from "../logger";
 import { isSenderAuthenticated } from "./sender-auth";
+import type { EmailRuleAction, EmailRuleMessage } from "./rules";
 
 /**
  * Transforma um e-mail recebido na caixa de horas complementares em
@@ -20,13 +21,14 @@ export const MAX_INBOUND_ATTEMPTS = 5;
 const MAX_TEXT_BODY_CHARS = 10_000;
 const MAX_REASON_CHARS = 1_000;
 
-export type InboundStatus = "PROCESSING" | "ENQUEUED" | "REJECTED" | "FAILED";
+export type InboundStatus = "PROCESSING" | "ENQUEUED" | "REJECTED" | "FAILED" | "NEEDS_REVIEW";
 
 export type InboundRecord = {
   id: string;
   status: InboundStatus;
   attempts: number;
   certificateIds: string[];
+  createdRecordIds?: string[];
 };
 
 export type InboundRecordData = {
@@ -35,6 +37,9 @@ export type InboundRecordData = {
   textBody: string | null;
   receivedAt: Date | null;
   userId?: string | null;
+  ruleAction?: string | null;
+  attachmentInfo?: { fileName: string; mimeType: string }[] | null;
+  reviewBodyOverride?: string | null;
 };
 
 export type CreateCertificateResult =
@@ -61,6 +66,10 @@ export type InboxDeps = {
         reason?: string | null;
         attempts?: number;
         certificateIds?: string[];
+        createdRecordIds?: string[];
+        ruleAction?: string | null;
+        attachmentInfo?: { fileName: string; mimeType: string }[] | null;
+        reviewBodyOverride?: string | null;
         processedAt?: Date | null;
         uid?: number;
         uidValidity?: bigint;
@@ -78,6 +87,14 @@ export type InboxDeps = {
     mimeType: string;
     buffer: Buffer;
   }): Promise<CreateCertificateResult>;
+  classifyEmail?(message: EmailRuleMessage): Promise<EmailRuleAction | null>;
+  createEmailRecord?(input: {
+    action: EmailRuleAction;
+    student: { id: string; name: string | null; email: string };
+    subject: string;
+    body: string;
+    file?: { fileName: string; mimeType: string; buffer: Buffer };
+  }): Promise<CreateCertificateResult>;
   enqueueCertificate(certificateId: string): Promise<boolean>;
   markSeen(uid: number): Promise<void>;
   log: Logger;
@@ -88,6 +105,8 @@ export type IncomingMessage = {
   uidValidity: bigint;
   /** Message-ID do envelope (pode faltar) */
   messageId?: string | null;
+  /** Texto corrigido pelo administrador durante a revisão manual. */
+  bodyOverride?: string | null;
   /** Baixa o e-mail completo (RFC 822) só se ainda não foi processado */
   loadSource(): Promise<Buffer>;
 };
@@ -97,9 +116,10 @@ export type ProcessOutcome =
   | "enqueued"
   | "rejected"
   | "failed"
+  | "review"
   | "gave-up";
 
-const TERMINAL: InboundStatus[] = ["ENQUEUED", "REJECTED"];
+const TERMINAL: InboundStatus[] = ["ENQUEUED", "REJECTED", "NEEDS_REVIEW"];
 const ACCEPTED_MIME = new Set<string>(acceptedMimeTypes);
 
 export function idempotencyKey(mailbox: MailboxConfig, message: IncomingMessage) {
@@ -201,6 +221,22 @@ export async function processMessage(
       log.info("E-mail recusado", { ...ctx, reason });
       return "rejected" as const;
     };
+    const requestReview = async (
+      reason: string,
+      ruleAction?: string | null,
+      attachments?: { fileName: string; mimeType: string }[],
+    ) => {
+      await store.update(recordId, {
+        status: "NEEDS_REVIEW",
+        reason: truncate(reason, MAX_REASON_CHARS),
+        ruleAction: ruleAction ?? null,
+        attachmentInfo: attachments,
+        processedAt: new Date(),
+      });
+      await deps.markSeen(message.uid);
+      log.info("E-mail aguardando revisão", { ...ctx, reason });
+      return "review" as const;
+    };
 
     // O From é forjável: só confia nele se o nosso servidor de entrada
     // atestou DMARC/DKIM alinhado ao domínio do remetente.
@@ -216,14 +252,65 @@ export async function processMessage(
     const student = fromAddress
       ? await deps.findStudentByEmail(fromAddress)
       : null;
-    if (!student) {
-      return reject(
-        "Remetente não cadastrado como aluno aprovado no Horas UFSJ.",
-      );
+    const { valid, invalid } = splitAttachments(parsed.attachments);
+    const bodyText = message.bodyOverride ?? parsed.text ?? "";
+    const attachmentInfo = parsed.attachments
+      .filter((attachment) => !(attachment.related && !attachment.filename))
+      .map((attachment) => ({ fileName: attachment.filename ?? "sem nome", mimeType: attachment.contentType }));
+    const ruleMessage: EmailRuleMessage = {
+      from: fromAddress,
+      to: parsed.to?.value.map((item) => item.address ?? "").join(", ") ?? "",
+      subject: parsed.subject ?? "",
+      body: bodyText,
+      attachments: attachmentInfo,
+    };
+    const action = deps.classifyEmail
+      ? await deps.classifyEmail(ruleMessage)
+      : "COMPLEMENTAR_CERTIFICATE";
+
+    if (action === "IGNORE") return reject("E-mail ignorado por uma regra de classificação.");
+
+    if (!action) {
+      return requestReview("Nenhuma regra de e-mail correspondeu a esta mensagem.", null, attachmentInfo);
     }
 
-    const { valid, invalid } = splitAttachments(parsed.attachments);
+    if (!student) {
+      return requestReview("Remetente não cadastrado como aluno aprovado no Horas UFSJ.", action, attachmentInfo);
+    }
+
+    if (action === "EXTENSION_PROJECT") {
+      const result = deps.createEmailRecord
+        ? await deps.createEmailRecord({ action, student, subject: parsed.subject ?? "", body: bodyText })
+        : { ok: false as const, reason: "Ação de e-mail indisponível." };
+      if (!result.ok) {
+        await store.update(recordId, {
+          status: "NEEDS_REVIEW",
+          reason: result.reason,
+          attachmentInfo,
+          ruleAction: action,
+          processedAt: new Date(),
+        });
+        await deps.markSeen(message.uid);
+        return "review";
+      }
+      const createdRecordIds = [...(record.createdRecordIds ?? []), result.id];
+      await store.update(recordId, { createdRecordIds, ruleAction: action, userId: student.id });
+      await store.update(recordId, { status: "ENQUEUED", processedAt: new Date() });
+      await deps.markSeen(message.uid);
+      log.info("Pedido criado a partir de e-mail", { ...ctx, action, records: createdRecordIds.length });
+      return "enqueued";
+    }
+
     if (valid.length === 0) {
+      if (action !== "COMPLEMENTAR_CERTIFICATE") {
+        return requestReview(
+          invalid.length > 0
+            ? `Nenhum anexo aceito: ${invalid.join(", ")}.`
+            : "Esta regra exige um anexo, mas o e-mail não contém um arquivo compatível.",
+          action,
+          attachmentInfo,
+        );
+      }
       return reject(
         invalid.length > 0
           ? `Nenhum anexo válido (envie PDF, JPG ou PNG): ${invalid.join(", ")}.`
@@ -235,43 +322,66 @@ export async function processMessage(
     // Retomada: os anexos já convertidos em certificado (mesma ordem, pois o
     // e-mail é o mesmo) não são criados de novo.
     const certificateIds = [...record.certificateIds];
+    const createdRecordIds = [...(record.createdRecordIds ?? record.certificateIds)];
     const notes: string[] = [];
     if (invalid.length > 0) notes.push(`Anexos ignorados: ${invalid.join(", ")}.`);
 
-    for (const attachment of valid.slice(certificateIds.length)) {
-      const fileName = attachment.filename ?? `certificado-${certificateIds.length + 1}`;
-      const result = await deps.createCertificate({
-        userId: student.id,
-        folderName: student.name ?? student.email.split("@")[0],
-        title: stripExtension(fileName) || parsed.subject || "Certificado",
-        fileName,
-        mimeType: attachment.contentType,
-        buffer: attachment.content,
-      });
+    for (const attachment of valid.slice(createdRecordIds.length)) {
+      const fileName = attachment.filename ?? `pedido-${createdRecordIds.length + 1}`;
+      const result = deps.createEmailRecord
+        ? await deps.createEmailRecord({
+            action,
+            student,
+            subject: parsed.subject ?? "",
+            body: bodyText,
+            file: { fileName, mimeType: attachment.contentType, buffer: attachment.content },
+          })
+        : await deps.createCertificate({
+            userId: student.id,
+            folderName: student.name ?? student.email.split("@")[0],
+            title: stripExtension(fileName) || parsed.subject || "Certificado",
+            fileName,
+            mimeType: attachment.contentType,
+            buffer: attachment.content,
+          });
       if (!result.ok) {
-        if (certificateIds.length === 0) return reject(result.reason, student.id);
+        if (createdRecordIds.length === 0) {
+          if (deps.createEmailRecord && action !== "COMPLEMENTAR_CERTIFICATE") {
+            return requestReview(result.reason, action, attachmentInfo);
+          }
+          return reject(result.reason, student.id);
+        }
+        if (deps.createEmailRecord && action !== "COMPLEMENTAR_CERTIFICATE") {
+          return requestReview(result.reason, action, attachmentInfo);
+        }
         notes.push(`${fileName}: ${result.reason}`);
         break;
       }
-      certificateIds.push(result.id);
+      createdRecordIds.push(result.id);
+      if (action === "COMPLEMENTAR_CERTIFICATE" || action === "EXTENSION_CERTIFICATE") {
+        certificateIds.push(result.id);
+      }
       // Salva a cada certificado para não duplicar se cair no meio.
-      await store.update(recordId, { certificateIds, userId: student.id });
+      await store.update(recordId, { certificateIds, createdRecordIds, userId: student.id, ruleAction: action, attachmentInfo });
     }
 
-    for (const certificateId of certificateIds) {
-      if (!(await deps.enqueueCertificate(certificateId))) {
-        throw new Error("A fila da análise automática não aceitou o job.");
+    if (!deps.createEmailRecord) {
+      for (const certificateId of certificateIds) {
+        if (!(await deps.enqueueCertificate(certificateId))) {
+          throw new Error("A fila da análise automática não aceitou o job.");
+        }
       }
     }
 
     await store.update(recordId, {
       status: "ENQUEUED",
+      ruleAction: action,
       reason: notes.length > 0 ? truncate(notes.join(" "), MAX_REASON_CHARS) : null,
       processedAt: new Date(),
     });
     // Só marca como lido depois que a IA recebeu os jobs.
     await deps.markSeen(message.uid);
-    log.info("E-mail importado", { ...ctx, certificados: certificateIds.length });
+    log.info("E-mail importado", { ...ctx, certificados: certificateIds.length, pedidos: createdRecordIds.length });
     return "enqueued";
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);

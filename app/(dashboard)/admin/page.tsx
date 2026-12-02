@@ -7,7 +7,7 @@ import AdminDashboardPage from "./AdminDashboardPage";
 
 export default async function AdminPage() {
   const user = await getCurrentUser();
-  if (!user) redirect("/login");
+  if (!user) redirect("/api/auth/session/clear");
   if (user.role !== "admin") redirect("/student");
 
   return (

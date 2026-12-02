@@ -186,6 +186,90 @@ class CertificateProcessor:
         )
         return {"status": decision, "title": result.get("title"), "hours": suggested_hours}
 
+    async def process_ai_evaluation_job(self, job: Any, token: str) -> dict[str, Any]:
+        current_job_id.set(str(job.id))
+        data = getattr(job, "data", None) or {}
+        evaluation_id = data.get("evaluation_id")
+        if not evaluation_id:
+            logger.error("Job de avaliação sem evaluation_id")
+            return {"status": "error", "message": "ID da amostra ausente."}
+
+        try:
+            sample = await self.database.get_ai_evaluation(evaluation_id)
+            if not sample:
+                return {"status": "error", "message": "Amostra não encontrada."}
+            await self.database.set_ai_evaluation_status(evaluation_id, "PROCESSING")
+            file_bytes = sample.get("fileBytes")
+            mime_type = sample.get("mimeType") or ""
+            if not file_bytes or mime_type not in SUPPORTED_MIME_TYPES:
+                raise DocumentError("Anexo ausente ou formato de arquivo não aceito pela IA.")
+            if len(file_bytes) > self.config.max_file_bytes:
+                raise DocumentError("Anexo maior que o limite aceito pela IA.")
+
+            hour_rules = merge_hour_rules(await self.database.get_hour_settings())
+            context = CertificateContext(
+                certificate_type="COMPLEMENTAR",
+                student_name=sample.get("studentName"),
+                declared_title=sample.get("subject"),
+            )
+            result = await self.gemini.analyze_certificate_file(
+                file_bytes=file_bytes,
+                mime_type=mime_type,
+                context=context,
+                hour_rules=hour_rules,
+            )
+            hour_type = result.get("complementar_hour_type")
+            student_id = await self.database.get_user_id_by_email(sample.get("studentEmail") or "")
+            already_approved = 0
+            if student_id and hour_type:
+                already_approved = await self.database.get_approved_hours_by_type(
+                    student_id, hour_type, evaluation_id
+                )
+            suggested_hours, hour_notes = compute_suggested_hours(
+                certificate_type="COMPLEMENTAR",
+                hour_type=hour_type,
+                hours_on_document=result.get("hours_on_document"),
+                units=result.get("units"),
+                already_approved_hours=already_approved,
+                rules=hour_rules,
+            )
+            decision = decide(
+                valid=result.get("valid"),
+                confidence=result.get("confidence"),
+                suggested_hours=suggested_hours,
+                min_confidence=self.config.min_confidence,
+            )
+            result.update(
+                suggested_hours=suggested_hours,
+                hour_notes=hour_notes,
+                already_approved_hours_same_type=already_approved,
+                decision=decision,
+            )
+            feedback = "\n".join(f"- {reason}" for reason in [*result["reasons"], *hour_notes]) or None
+            await self.database.save_ai_evaluation_result(
+                evaluation_id,
+                decision=decision,
+                title=result.get("title"),
+                hours=suggested_hours,
+                hour_type=hour_type,
+                feedback=feedback,
+                raw=result,
+                job_id=str(job.id),
+            )
+            logger.info("Amostra de avaliação %s concluída: decisão=%s", evaluation_id, decision)
+            return {"status": decision, "title": result.get("title"), "hours": suggested_hours}
+        except DocumentError as exc:
+            await self.database.mark_ai_evaluation_failed(evaluation_id, str(exc), job_id=str(job.id))
+            return {"status": "FAILED", "message": str(exc)}
+        except Exception as exc:
+            logger.exception("Falha ao analisar amostra de avaliação %s", evaluation_id)
+            await self.database.mark_ai_evaluation_failed(
+                evaluation_id,
+                f"Falha na análise automática ({type(exc).__name__}).",
+                job_id=str(job.id),
+            )
+            raise
+
 
 async def main() -> None:
     config = Config()
@@ -202,6 +286,15 @@ async def main() -> None:
         config.queue_name,
         processor.process_job,
         {"connection": config.redis_url, "concurrency": 1},
+    )
+    evaluation_worker = (
+        Worker(
+            "avaliacao-ia",
+            processor.process_ai_evaluation_job,
+            {"connection": config.redis_url, "concurrency": 1},
+        )
+        if config.ai_email_evaluation_enabled
+        else None
     )
     logger.info(
         "Worker ouvindo a fila '%s' (modelo %s, fallback %s)",
@@ -228,6 +321,8 @@ async def main() -> None:
     finally:
         logger.info("Encerrando worker...")
         await worker.close()
+        if evaluation_worker:
+            await evaluation_worker.close()
         await heartbeat
         await heartbeat_redis.aclose()
 

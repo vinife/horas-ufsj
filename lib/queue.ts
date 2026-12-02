@@ -6,6 +6,7 @@ const log = createLogger("Queue");
 
 // Nome da fila principal (deve bater exatamente com o que o Python escuta)
 const QUEUE_NAME = "certificados";
+const AI_EVALUATION_QUEUE_NAME = "avaliacao-ia";
 
 // Instancia a Fila do BullMQ globalmente para não recriar conexões em Serverless/Fastify
 export const certificadoQueue = new Queue(QUEUE_NAME, {
@@ -20,6 +21,27 @@ export const certificadoQueue = new Queue(QUEUE_NAME, {
     removeOnFail: false, // Mantém logs de falha no Redis para você conseguir debugar
   },
 });
+
+export const aiEvaluationQueue = new Queue(AI_EVALUATION_QUEUE_NAME, {
+  connection: redisConnection,
+  defaultJobOptions: {
+    attempts: 3,
+    backoff: { type: "exponential", delay: 5000 },
+    removeOnComplete: true,
+    removeOnFail: false,
+  },
+});
+
+export async function enqueueAiEvaluation(evaluationId: string): Promise<boolean> {
+  try {
+    const job = await aiEvaluationQueue.add("analisar-amostra", { evaluation_id: evaluationId });
+    log.info("Amostra enviada para análise de avaliação", { jobId: job.id, evaluationId });
+    return true;
+  } catch (error) {
+    log.error("Falha ao enviar amostra para análise", { evaluationId, error });
+    return false;
+  }
+}
 
 /**
  * Adiciona o certificado à esteira do BullMQ. Retorna `false` (sem lançar)

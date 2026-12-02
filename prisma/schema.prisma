@@ -40,6 +40,7 @@ enum AiStatus {
   PROCESSING
   COMPLETED
   FAILED
+  NEEDS_REVIEW
 }
 
 enum CertificateType {
@@ -146,6 +147,7 @@ model User {
 
   // Configurações do sistema alteradas por este admin
   settingsUpdated SystemSetting[]
+  mailRuleSetsUpdated MailClassificationRuleSet[]
 }
 
 model Certificate {
@@ -377,6 +379,7 @@ enum InboundEmailStatus {
   ENQUEUED // certificados criados e enviados para a fila da IA
   REJECTED // recusado: remetente desconhecido, sem anexo válido, limite atingido
   FAILED // erro temporário; tentado de novo nas próximas leituras
+  NEEDS_REVIEW // regra ausente ou dados insuficientes; requer decisão administrativa
 }
 
 model InboundEmail {
@@ -396,7 +399,11 @@ model InboundEmail {
   reason         String? // motivo da recusa ou do erro
   attempts       Int                @default(0)
   certificateIds String[]           @default([])
+  createdRecordIds String[]         @default([])
   userId         String?
+  ruleAction     String?
+  attachmentInfo Json?
+  reviewBodyOverride String?
 
   receivedAt  DateTime?
   processedAt DateTime?
@@ -405,4 +412,53 @@ model InboundEmail {
 
   @@unique([mailboxId, messageId])
   @@index([status])
+}
+
+// Regras de classificação e criação de pedidos por origem/modalidade.
+model MailClassificationRuleSet {
+  key         String   @id // COMPLEMENTAR, EXTENSAO, ESTAGIO, AI_EVALUATION
+  rules       Json     @default("[]")
+  version     Int      @default(1)
+  updatedById String?
+  updatedBy   User?    @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedAt   DateTime @updatedAt
+}
+
+// Ferramenta temporária de avaliação da IA durante o desenvolvimento.
+// Pode ser removida junto com a tela de avaliação sem alterar certificados.
+enum AiEvaluationMatch {
+  MATCH
+  MISMATCH
+  UNREVIEWED
+}
+
+model AiEvaluationReview {
+  id             String            @id @default(cuid())
+  gmailMessageId String            @unique
+  studentEmail   String
+  studentName    String?
+  subject        String?
+  fileName       String?
+  mimeType       String?
+  fileBytes      Bytes?
+  certificateId  String?
+  humanResponse  String?
+  studentMessageBody String?
+  aiStatus       AiStatus          @default(QUEUED)
+  aiDecision     Status?
+  aiSuggestedTitle String?
+  aiSuggestedHours Int?
+  aiSuggestedHourType ComplementarHourType?
+  aiFeedback     String?
+  aiRaw          Json?
+  humanDecision  Status?
+  match          AiEvaluationMatch @default(UNREVIEWED)
+  reviewedById   String?
+  reviewedByEmail String?
+  reviewedAt     DateTime?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  @@index([match, updatedAt])
+  @@index([aiStatus, createdAt])
 }

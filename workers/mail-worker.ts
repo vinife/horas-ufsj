@@ -10,7 +10,7 @@ import {
   type ConnectionTestJob,
 } from "@/lib/email/connection-test-queue";
 import { closeAllImapClients } from "@/lib/email/inbox/imap-client";
-import { pollMailbox } from "@/lib/email/inbox/poll-mailbox";
+import { pollMailbox, reprocessReviewedEmail } from "@/lib/email/inbox/poll-mailbox";
 import { loadMailConfig } from "@/lib/email/load-config";
 import { createLogger } from "@/lib/email/logger";
 import { MAIL_INBOX_QUEUE } from "@/lib/email/queue-names";
@@ -56,7 +56,7 @@ const VERSION_CHECK_MS = 60_000;
 
 const log = createLogger("MailWorker");
 
-type InboxJob = { mailboxId: string };
+type InboxJob = { mailboxId: string; reviewEmailId?: string };
 
 class MailRuntime {
   private config: MailConfig | undefined;
@@ -229,6 +229,7 @@ class MailRuntime {
       async (job: Job<InboxJob>) => {
         const mailbox = this.config?.inbox.mailboxes.find((box) => box.id === job.data.mailboxId);
         if (!mailbox) return { skipped: "caixa desativada ou fora da configuração" };
+        if (job.data.reviewEmailId) return reprocessReviewedEmail(mailbox, job.data.reviewEmailId);
         return pollMailbox(mailbox);
       },
       // Uma leitura por vez neste processo; o lock no Redis cobre réplicas.
