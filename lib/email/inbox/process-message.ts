@@ -259,7 +259,10 @@ export async function processMessage(
       .map((attachment) => ({ fileName: attachment.filename ?? "sem nome", mimeType: attachment.contentType }));
     const ruleMessage: EmailRuleMessage = {
       from: fromAddress,
-      to: parsed.to?.value.map((item) => item.address ?? "").join(", ") ?? "",
+      to: (Array.isArray(parsed.to) ? parsed.to : parsed.to ? [parsed.to] : [])
+        .flatMap((recipient) => recipient.value)
+        .map((item) => item.address ?? "")
+        .join(", "),
       subject: parsed.subject ?? "",
       body: bodyText,
       attachments: attachmentInfo,

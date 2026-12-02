@@ -61,7 +61,8 @@ export function EmailImportPanel({ modality }: { modality: Modality }) {
     }
   }
 
-  async function waitForJob(jobId: string) {
+  async function waitForJob(jobId: string | undefined) {
+    if (!jobId) throw new Error("A leitura não retornou um identificador de acompanhamento.");
     for (let attempt = 0; attempt < 180; attempt += 1) {
       await pause(1000);
       const status = unwrap(await getMailImportJobAction({ modality, jobId }));
@@ -97,7 +98,8 @@ export function EmailImportPanel({ modality }: { modality: Modality }) {
   if (query.isError) return <p className="text-sm text-destructive">Não foi possível carregar a configuração de importação.</p>;
 
   const { canImport, mailboxConfigured, importerEmail, signedInEmail } = query.data;
-  const sameAccount = Boolean(signedInEmail && signedInEmail === importerEmail.toLowerCase());
+  const normalizedImporterEmail = importerEmail?.toLowerCase() ?? "";
+  const sameAccount = Boolean(signedInEmail && normalizedImporterEmail && signedInEmail === normalizedImporterEmail);
 
   return (
     <div className="space-y-3">
@@ -108,7 +110,7 @@ export function EmailImportPanel({ modality }: { modality: Modality }) {
             <p className="text-muted-foreground">
               {sameAccount
                 ? `Conta autorizada: ${importerEmail}`
-                : `Entre no Horas UFSJ com ${importerEmail} para importar nesta aba.`}
+                : `Entre no Horas UFSJ com ${importerEmail || "a conta configurada"} para importar nesta aba.`}
             </p>
             {!mailboxConfigured ? <p className="mt-1 text-destructive">Configure e habilite esta caixa em Configurações → Caixas de entrada.</p> : null}
           </div>

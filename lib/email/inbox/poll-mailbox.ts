@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { Prisma } from "@prisma/client";
 import { audit } from "@/lib/audit/audit";
 import { db } from "@/lib/db";
 import { enqueueCertificate } from "@/lib/queue";
@@ -51,20 +52,45 @@ function createDeps(mailbox: MailboxConfig, markSeen: (uid: number) => Promise<v
         }) as Promise<InboundRecord | null>,
       create: ({ record, ...data }) =>
         db.inboundEmail.create({
-          data: { ...data, ...record },
+          data: {
+            ...data,
+            ...record,
+            ...(record.attachmentInfo === null
+              ? { attachmentInfo: Prisma.DbNull }
+              : record.attachmentInfo
+                ? { attachmentInfo: record.attachmentInfo as Prisma.InputJsonValue }
+                : {}),
+          } as Prisma.InboundEmailUncheckedCreateInput,
           select: recordSelect,
         }) as Promise<InboundRecord>,
       update: async (id, data) => {
         // Estados finais (ENQUEUED/REJECTED/FAILED) entram na auditoria, na
         // mesma transação: só ids, remetente e assunto — nunca o corpo.
         if (!data.status || data.status === "PROCESSING") {
-          await db.inboundEmail.update({ where: { id }, data });
+          await db.inboundEmail.update({
+            where: { id },
+            data: {
+              ...data,
+              ...(data.attachmentInfo === null
+                ? { attachmentInfo: Prisma.DbNull }
+                : data.attachmentInfo
+                  ? { attachmentInfo: data.attachmentInfo as Prisma.InputJsonValue }
+                  : {}),
+            } as Prisma.InboundEmailUncheckedUpdateInput,
+          });
           return;
         }
         await db.$transaction(async (tx) => {
           const updated = await tx.inboundEmail.update({
             where: { id },
-            data,
+            data: {
+              ...data,
+              ...(data.attachmentInfo === null
+                ? { attachmentInfo: Prisma.DbNull }
+                : data.attachmentInfo
+                  ? { attachmentInfo: data.attachmentInfo as Prisma.InputJsonValue }
+                  : {}),
+            } as Prisma.InboundEmailUncheckedUpdateInput,
             select: { id: true, mailboxId: true, fromAddress: true, subject: true, status: true, certificateIds: true, attempts: true },
           });
           await audit(tx, {
@@ -279,7 +305,9 @@ export async function reprocessReviewedEmail(mailbox: MailboxConfig, inboundEmai
   try {
     const lock = await client.getMailboxLock(mailbox.folder);
     try {
-      const currentUidValidity = client.mailbox?.uidValidity ?? BigInt(0);
+      const currentUidValidity = typeof client.mailbox === "object"
+        ? client.mailbox.uidValidity
+        : BigInt(0);
       if (currentUidValidity !== record.uidValidity) {
         throw new DomainError("A caixa foi reorganizada; o e-mail não pode ser recuperado pelo identificador salvo.", 409);
       }

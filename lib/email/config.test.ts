@@ -106,6 +106,7 @@ describe("resolveInboxes", () => {
       {
         id: "complementar",
         modality: "COMPLEMENTAR",
+        importerEmail: "atvcomp_ccomp@ufsj.edu.br",
         host: "imap.exemplo.com",
         port: 993,
         secure: true,

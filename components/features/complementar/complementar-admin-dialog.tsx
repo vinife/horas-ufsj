@@ -49,7 +49,7 @@ export type StudentReviewFile = {
   feedback?: string | null;
   fileUrl: string;
   createdAt: string | Date;
-  aiStatus?: "QUEUED" | "PROCESSING" | "COMPLETED" | "FAILED" | null;
+  aiStatus?: "QUEUED" | "PROCESSING" | "COMPLETED" | "FAILED" | "NEEDS_REVIEW" | null;
   aiDecision?: "PENDING" | "APPROVED" | "REJECTED" | null;
   aiSuggestedTitle?: string | null;
   aiSuggestedHours?: number | null;
@@ -127,6 +127,12 @@ function formatAiStatus(aiStatus: StudentReviewFile["aiStatus"]) {
         label: "IA",
         title: "A análise da IA falhou",
         className: "border-destructive/40 bg-destructive/10 text-destructive",
+      };
+    case "NEEDS_REVIEW":
+      return {
+        label: "IA",
+        title: "A análise da IA precisa de revisão",
+        className: "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300",
       };
     default:
       return null;

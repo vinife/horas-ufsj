@@ -32,7 +32,7 @@ export async function saveMailClassificationRules(
 ) {
   const { admin } = await requireAdmin(permissionByKey[key]);
   const parsed = emailRuleSetSchema.safeParse(input);
-  if (!parsed.success) throw unprocessable("Confira as regras informadas.", parsed.error.issues);
+  if (!parsed.success) throw unprocessable("Confira as regras informadas.", parsed.error.issues.map((issue) => ({ path: issue.path.join("."), message: issue.message })));
   const rules: EmailClassificationRule[] = parsed.data;
   if (rules.some((rule) => !isActionAllowedForRuleSet(key, rule.action))) {
     throw unprocessable("Uma regra usa uma ação que não está disponível nesta área.");

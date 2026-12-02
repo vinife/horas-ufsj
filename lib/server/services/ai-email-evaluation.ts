@@ -138,7 +138,8 @@ function humanDecision(text: string): "APPROVED" | "REJECTED" | null {
 function isGoogleNotFound(error: unknown) {
   if (!error || typeof error !== "object") return false;
   if ("code" in error && error.code === 404) return true;
-  return "response" in error && Boolean(error.response) && typeof error.response === "object" && "status" in error.response && error.response.status === 404;
+  if (!("response" in error) || !error.response || typeof error.response !== "object") return false;
+  return "status" in error.response && error.response.status === 404;
 }
 function isGoogleQuotaExceeded(error: unknown) {
   if (!error || typeof error !== "object") return false;

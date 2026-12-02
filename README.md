@@ -26,7 +26,7 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 
 ## Avaliação temporária da IA por e-mail
 
-Em ambiente local, `AI_EMAIL_EVALUATION_ENABLED=true` habilita a tela **Avaliar respostas da IA** na aba Complementar. O admin conecta a caixa que usa para tratar os pedidos pelo Google OAuth; pode ser uma conta Gmail pessoal, mesmo que não termine em `@ufsj.edu.br`. O acesso pede somente `gmail.readonly`. A importação pega até 100 mensagens recentes de `@aluno.ufsj.edu.br` e também mensagens enviadas pela própria conta conectada para permitir um teste pessoal. Cada anexo compatível gera uma amostra temporária no banco, sem criar pedido oficial de aluno, e é enviado à fila `avaliacao-ia`. O worker usa o mesmo Gemini, as regras de horas e o limite de confiança do fluxo normal. A tela exibe a resposta enviada no tópico e permite comparar ou corrigir manualmente o parecer. As amostras e contagens ficam compartilhadas com outros admins que tenham permissão de horas complementares.
+Em ambiente local, `AI_EMAIL_EVALUATION_ENABLED=true` habilita a tela **Avaliar respostas da IA** na aba Complementar. O admin conecta a caixa que usa para tratar os pedidos pelo Google OAuth; pode ser uma conta Gmail pessoal, mesmo que não termine em `@ufsj.edu.br`. O acesso pede somente `gmail.readonly`. A importação lê até 50 mensagens recentes de `@aluno.ufsj.edu.br` e mensagens enviadas pela própria conta conectada. Cada anexo compatível gera uma amostra temporária no banco, sem criar pedido oficial, e é enviado à fila `avaliacao-ia`. Regras editáveis classificam pedidos e respostas humanas; mensagens sem correspondência ficam para revisão manual. O worker usa o mesmo Gemini, as regras de horas e o limite de confiança do fluxo normal. A tela permite comparar e corrigir manualmente o parecer. As amostras e contagens ficam compartilhadas com outros admins que tenham permissão de horas complementares.
 
 Habilite a Gmail API no projeto Google Cloud, cadastre `${AUTH_URL}/api/admin/ai-evaluation/callback` como URI de redirecionamento e inclua a conta Gmail de teste no consentimento OAuth. Configure `SETTINGS_ENCRYPTION_KEY` para cifrar o token renovável no Redis. Para o worker local consumir a fila, inicie-o com o mesmo `.env` habilitado. No compose de produção, a fila fica desligada e a ferramenta permanece indisponível, mesmo que a variável esteja ligada. A remoção está isolada à rota `app/(dashboard)/admin/avaliacao-ia`, arquivos `ai-evaluation`, rotas OAuth, serviço, fila e worker, tabela `AiEvaluationReview` e migration.
 
@@ -313,7 +313,7 @@ Google Drive e o servidor de e-mail. O Next **nunca** fala SMTP; ele só chama
                                                     │  ▲
                            Redis [scheduled-emails] ┘  │ cron: resumo dos admins e
                                                        │ lembretes de estágio
-  caixa IMAP (complementares) ──── leitura a cada IMAP_POLL_INTERVAL_MS ──► mail-worker
+            caixas IMAP (por modalidade) ─── leitura a cada IMAP_POLL_INTERVAL_MS ──► mail-worker
                                                                               │
                          anexos → Google Drive + Certificate (source=EMAIL)   │
                                                                               ▼
@@ -323,19 +323,22 @@ Google Drive e o servidor de e-mail. O Next **nunca** fala SMTP; ele só chama
 **Envio.** A fila `send-mail` tem 5 tentativas com backoff exponencial (10 s, 20 s…).
 Falhas definitivas aparecem no log do `mail-worker`.
 
-**Leitura (só horas complementares, por enquanto).** Para cada e-mail não lido da caixa:
+**Leitura.** Cada aba administrativa de Complementar, Extensão e Estágio tem um botão para solicitar a leitura manual da respectiva caixa. A leitura automática periódica também permanece ativa. As regras são configuradas na própria aba e avaliam remetente, destinatário, assunto, corpo e anexos; a primeira regra correspondente decide a ação. E-mails sem regra, com aluno desconhecido ou sem dados suficientes ficam em revisão manual.
+
+Para cada e-mail recebido:
 
 1. Registra o e-mail em `InboundEmail` (Message-ID + UID + caixa + modalidade +
    status). Um e-mail já registrado não é importado de novo.
-2. Se o remetente é um aluno aprovado, cada anexo PDF/JPG/PNG vira um certificado,
-   como no envio pela tela (mesmo limite de horas, mesma pasta no Drive). O aluno e a
-   coordenação veem o badge **Via e-mail**. Depois, o certificado vai para a fila da IA.
+2. A ação classificada usa os serviços oficiais existentes: Complementar cria
+   certificados, Extensão cria projeto ou associa certificado a um projeto ativo,
+   e Estágio cria inscrição, aditivo ou documento. Anexos são validados e enviados
+   ao Google Drive como nos formulários do sistema; certificados seguem para a IA.
 3. O `From` de um e-mail pode ser forjado. Por isso o remetente só é aceito se o
    servidor que **recebeu** o e-mail registrou DMARC pass (ou DKIM pass alinhado ao
    domínio do remetente) no cabeçalho `Authentication-Results`
    (`IMAP_REQUIRE_SENDER_AUTH`, `IMAP_AUTHSERV_ID`).
-4. Remetente desconhecido ou não autenticado, e-mail sem anexo válido ou limite
-   atingido viram `REJECTED`, com o motivo registrado.
+4. Remetente não autenticado ou limite de horas atingido é registrado com o motivo.
+   Casos que precisam de decisão humana ficam como `NEEDS_REVIEW` na aba da modalidade.
 5. O e-mail só é marcado como lido **depois** que a IA recebeu os jobs. Um erro
    temporário deixa o registro como `FAILED` e ele é tentado de novo nas próximas
    leituras (até 5 vezes). Erro em um e-mail não interrompe os outros.
@@ -356,7 +359,7 @@ usuários têm acesso, e cada Server Action confere essa permissão de novo.
 | Seção | O que muda |
 |---|---|
 | E-mail → Envio | Servidor SMTP, segurança, autenticação (usuário e senha, OAuth2, conta de serviço) e remetente. Tem **Testar conexão**. |
-| E-mail → Caixas de entrada | Uma caixa IMAP por modalidade (hoje só complementares importa) e a verificação do remetente. Tem **Testar caixa**. |
+| E-mail → Caixas de entrada | Uma caixa IMAP por modalidade, identidade autorizada a iniciar importações manuais e verificação do remetente. Tem **Testar caixa**. |
 | E-mail → Templates | Assunto, título e corpo de cada e-mail, com variáveis `{{nome}}` etc. e prévia. |
 | Limites de horas | Totais de complementares e extensão e, por tipo do Anexo I, o limite total, as horas por unidade e o máximo por certificado. Também valem para o worker-ia. |
 | Status | Serviços no ar (banco, Redis, worker de IA, mail-worker, backup), último backup e **Fazer backup agora**, última leitura e último erro por caixa, filas e **Reprocessar falhas**. |
