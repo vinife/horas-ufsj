@@ -90,13 +90,6 @@ class Config:
         # Limite de envio inline para a API do Gemini (~20 MB por requisição)
         self.max_file_bytes = _env_int("AI_MAX_FILE_BYTES", 18 * 1024 * 1024)
 
-        # ---------------------------------------------------------------------
-        # Fase 3 (modelo fine-tunado) — DESATIVADA. Ver ARQUITETURA_3_FASES.md.
-        # Descomente quando o treinamento for de fato implementado.
-        # ---------------------------------------------------------------------
-        # self.tuned_text_model = os.getenv("GEMINI_TUNED_TEXT_MODEL", None)
-        # self.use_tuned_model = os.getenv("USE_TUNED_MODEL", "false").lower() == "true"
-
         self.prisma_db_url = libpq_url(
             _env_str(
                 "DATABASE_URL",

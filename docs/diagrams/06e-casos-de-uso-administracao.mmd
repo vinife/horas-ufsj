@@ -1,0 +1,38 @@
+---
+title: Casos de Uso — Administração de Usuários
+config:
+  theme: default
+---
+flowchart LR
+    Adm["👤 Admin. Usuários<br/>(canManageUsers)"]
+
+    subgraph Sistema["Sistema horas-ufsj — Administração"]
+        UC1(["Listar usuários"])
+        UC1a(["Pesquisar / filtrar<br/>usuários"])
+        UC2(["Cadastrar administrador"])
+        UC3(["Definir permissões<br/>por área"])
+        UC3a(["Conceder / revogar<br/>canManageComplementar"])
+        UC3b(["Conceder / revogar<br/>canManageExtensao"])
+        UC3c(["Conceder / revogar<br/>canManageEstagio"])
+        UC3d(["Conceder / revogar<br/>canManageUsers"])
+    end
+
+    Adm --> UC1
+    Adm --> UC2
+    Adm --> UC3
+    UC1a -.->|"«extend»"| UC1
+    UC2 -.->|"«include»"| UC3
+    UC3a ==>|"«generaliza»"| UC3
+    UC3b ==>|"«generaliza»"| UC3
+    UC3c ==>|"«generaliza»"| UC3
+    UC3d ==>|"«generaliza»"| UC3
+
+    N1["📝 O acesso de cada administrador às<br/>rotas e contadores é restrito às<br/>áreas concedidas."]
+    N1 -.- UC3
+
+    classDef actor fill:#fff,stroke:#333,color:#000
+    classDef uc fill:#fefece,stroke:#a80036,color:#000
+    classDef note fill:#fbfb77,stroke:#999,color:#000
+    class Adm actor
+    class UC1,UC1a,UC2,UC3,UC3a,UC3b,UC3c,UC3d uc
+    class N1 note

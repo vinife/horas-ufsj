@@ -48,8 +48,8 @@ Prisma \cite{prisma} & 7.3 & Mapeamento objeto-relacional e migrações do banco
 Redis \cite{redis} & 7-alpine & Armazenamento em memória das filas de tarefas e das sessões de usuário \\ \hline
 BullMQ \cite{bullmq} & 5 & Gerenciamento das filas de processamento assíncrono \\ \hline
 Python \cite{python} & 3.14 & Linguagem do módulo de inteligência artificial (\textit{worker}) \\ \hline
-Google Gemini API \cite{gemini} & 2.5-flash & Extração e pré-processamento dos dados dos documentos \\ \hline
-Gmail API \cite{gmailapi} e Google Cloud \cite{googlecloud} & --- & Envio dos avisos por e-mail a partir de uma conta institucional \\ \hline
+Google Gemini API \cite{gemini} & 3.8-flash / 3.6-flash & Extração e pré-processamento dos dados dos documentos, com o segundo modelo como fallback \\ \hline
+SMTP, IMAP e Nodemailer & --- & Envio dos avisos por SMTP, recebimento das caixas institucionais por IMAP e processamento pelo mail-worker \\ \hline
 Google Drive API & v3 & Armazenamento dos documentos enviados pelos discentes \\ \hline
 \end{tabular}
 

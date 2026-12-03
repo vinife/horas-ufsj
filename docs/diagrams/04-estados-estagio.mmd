@@ -1,0 +1,23 @@
+---
+config:
+  theme: default
+---
+stateDiagram-v2
+    [*] --> PENDING : Discente envia submissão INITIAL
+
+    PENDING --> REJECTED : Professor rejeita submissão
+    PENDING --> ACTIVE : Professor aprova submissão inicial
+
+    ACTIVE --> ACTIVE : Nova submissão EXTENSION (prorrogação)
+    ACTIVE --> COMPLETED : Estágio concluído no prazo
+    ACTIVE --> TERMINATED : Estágio encerrado antecipadamente
+
+    REJECTED --> [*]
+    COMPLETED --> [*]
+    TERMINATED --> [*]
+
+    note right of ACTIVE
+        Cada prorrogação gera uma nova
+        InternshipSubmission (kind=EXTENSION)
+        vinculada ao mesmo Internship.
+    end note

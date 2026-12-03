@@ -1,0 +1,48 @@
+---
+title: Arquitetura Geral do Sistema
+config:
+  theme: default
+  themeVariables:
+    fontSize: "22px"
+---
+flowchart TD
+    subgraph Usuarios["Usuários"]
+        Aluno["Aluno"]
+        Admin["Administrador"]
+    end
+
+    subgraph Entrada["Acesso à aplicação"]
+        Caddy["Caddy"]
+        Frontend["Next.js"]
+        Actions["Server Actions"]
+    end
+
+    subgraph Dados["Dados e filas"]
+        DB[("PostgreSQL")]
+        Redis[("Redis")]
+        Drive{{"Google Drive"}}
+    end
+
+    subgraph Processamento["Processamento"]
+        Worker["Worker Python"]
+        Gemini{{"Gemini API"}}
+    end
+
+    subgraph EMail["E-mail"]
+        Mail["mail-worker"]
+        SMTP{{"SMTP / IMAP"}}
+    end
+
+    Aluno -->|"HTTPS"| Caddy
+    Admin -->|"HTTPS"| Caddy
+    Caddy -->|"proxy"| Frontend
+    Frontend --> Actions
+    Actions -->|"Prisma"| DB
+    Actions -->|"arquivos"| Drive
+    Actions -->|"jobs"| Redis
+    Actions -->|"avisos"| Mail
+    Redis -->|"consome"| Worker
+    Worker -->|"documentos"| Drive
+    Worker -->|"análise"| Gemini
+    Worker -->|"resultado"| DB
+    Mail -->|"SMTP / IMAP"| SMTP

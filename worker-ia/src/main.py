@@ -34,8 +34,6 @@ class CertificateProcessor:
       4. Python aplica a tabela do Anexo I (horas/tetos) e decide a sugestão.
       5. Grava ai* no Certificate; o admin revisa no painel do horas-ufsj.
 
-    As Fases 2/3 (dataset de treino e modelo fine-tunado) estão comentadas;
-    ver ARQUITETURA_3_FASES.md.
     """
 
     def __init__(self, config: Config):
@@ -115,22 +113,6 @@ class CertificateProcessor:
         result = await self.gemini.analyze_certificate_file(
             file_bytes=file_bytes, mime_type=mime_type, context=context, hour_rules=hour_rules
         )
-
-        # ===== Fase 3: segunda camada com modelo tunado — DESATIVADA =====
-        # Para reativar: descomente aqui, `validate_certificate_with_tuned_model`
-        # em gemini_service.py e o bloco de Fases 2/3 em database.py.
-        #
-        # tuned_model_name = await self.database.get_tuned_text_model()
-        # if tuned_model_name and result.get("raw_text"):
-        #     logger.info("[Fase 3] Refinando com modelo tunado %s", tuned_model_name)
-        #     tuned_result = await self.gemini.validate_certificate_with_tuned_model(
-        #         certificate_text=result["raw_text"],
-        #         tuned_model_name=tuned_model_name,
-        #         context=context,
-        #     )
-        #     if tuned_result:
-        #         tuned_result["base_result"] = result
-        #         result = tuned_result
 
         hour_type = result.get("complementar_hour_type")
         already_approved = 0

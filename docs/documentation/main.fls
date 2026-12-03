@@ -474,7 +474,11 @@ OUTPUT 07_arquitetura.aux
 INPUT ./07_arquitetura.tex
 INPUT ./07_arquitetura.tex
 INPUT 07_arquitetura.tex
-INPUT /usr/share/texmf-dist/fonts/tfm/public/lm/ec-lmri10.tfm
+INPUT ./files/01-arquitetura-c4-container.png
+INPUT ./files/01-arquitetura-c4-container.png
+INPUT ./files/01-arquitetura-c4-container.png
+INPUT ./files/01-arquitetura-c4-container.png
+INPUT ./files/01-arquitetura-c4-container.png
 INPUT ./files/02-sequencia-submissao-triagem.png
 INPUT ./files/02-sequencia-submissao-triagem.png
 INPUT ./files/02-sequencia-submissao-triagem.png

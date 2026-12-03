@@ -1,0 +1,33 @@
+---
+title: Diagrama de Componentes
+config:
+  theme: default
+---
+flowchart LR
+    subgraph Next["horas-ufsj (Next.js/TypeScript)"]
+        ApiRoutes["app/api"]
+        Auth["lib/auth"]
+        Schemas["lib/schemas"]
+        DS["components/ds"]
+        Prisma["prisma"]
+    end
+
+    subgraph WorkerIA["worker-ia (Python)"]
+        Config["config.py"]
+        Database["database.py"]
+        DriveService["drive_service.py"]
+        GeminiService["gemini_service.py"]
+        Main["main.py<br/>(worker)"]
+    end
+
+    ApiRoutes -->|valida sessão/permissões| Auth
+    ApiRoutes -->|"valida payloads (Zod)"| Schemas
+    ApiRoutes -->|acesso a dados| Prisma
+    DS -->|consome via fetch/hooks| ApiRoutes
+
+    Main --> Config
+    Main --> Database
+    Main --> DriveService
+    Main --> GeminiService
+
+    Database -->|"mesmo schema/<br/>banco PostgreSQL"| Prisma

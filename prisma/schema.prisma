@@ -295,12 +295,6 @@ model ExtensionProject {
   certificate Certificate?
 }
 
-model SystemConfig {
-  id             String   @id @default("current_config")
-  tunedTextModel String? // Ex: "tunedModels/gemini-ufsj-texto-v1"
-  updatedAt      DateTime @updatedAt
-}
-
 // ---------------------------------------------------------------------------
 // CONFIGURAÇÕES DO SISTEMA (editadas pelo admin em /admin/configuracoes)
 // Cada `key` tem schema zod, padrões e campos secretos em lib/settings/.

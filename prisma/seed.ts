@@ -230,17 +230,6 @@ async function createBaseUsers() {
     },
   });
 
-  await prisma.systemConfig.upsert({
-    where: { id: "current_config" },
-    update: {
-      tunedTextModel: "tunedModels/gemini-ufsj-texto-v1",
-    },
-    create: {
-      id: "current_config",
-      tunedTextModel: "tunedModels/gemini-ufsj-texto-v1",
-    },
-  });
-
   return [firstAdmin, admin, reviewer];
 }
 

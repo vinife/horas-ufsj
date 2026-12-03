@@ -1,0 +1,76 @@
+---
+title: Casos de Uso — Estágio
+config:
+  theme: default
+---
+flowchart LR
+    Aluno["👤 Aluno"]
+    Adm["👤 Admin. Estágio<br/>(canManageEstagio)"]
+    Drive["«sistema»<br/>Google Drive"]
+    Mail["«sistema»<br/>Serviço de E-mail"]
+
+    subgraph Sistema["Sistema horas-ufsj — Estágio"]
+        UC1(["Enviar termo de<br/>compromisso (INITIAL)"])
+        UC2(["Reenviar termo<br/>rejeitado"])
+        UC3(["Solicitar prorrogação<br/>(termo aditivo — EXTENSION)"])
+        UC4(["Enviar documento<br/>do estágio"])
+        UC5(["Consultar estágio,<br/>submissões e documentos"])
+        UC6(["Baixar arquivos<br/>assinados"])
+        UC_Store(["Armazenar arquivo"])
+
+        UC7(["Listar estágios"])
+        UC8(["Avaliar submissão<br/>(termo / aditivo)"])
+        UC8a(["Anexar termo assinado<br/>pela coordenação"])
+        UC9(["Avaliar documento<br/>(relatório / termo)"])
+        UC10(["Validar horas<br/>do estágio"])
+        UC10a(["Verificar checklist<br/>de documentos"])
+        UC11(["Finalizar estágio<br/>(concluir / rescindir)"])
+        UC_Fb(["Registrar feedback"])
+        UC12(["Notificar aluno<br/>por e-mail"])
+        UC13(["Notificar marcos<br/>de horas"])
+    end
+
+    Aluno --> UC1
+    Aluno --> UC2
+    Aluno --> UC3
+    Aluno --> UC4
+    Aluno --> UC5
+    Aluno --> UC6
+    UC1 -.->|"«include»"| UC_Store
+    UC2 -.->|"«include»"| UC_Store
+    UC3 -.->|"«include»"| UC_Store
+    UC4 -.->|"«include»"| UC_Store
+    UC_Store --> Drive
+
+    Adm --> UC7
+    Adm --> UC8
+    Adm --> UC9
+    Adm --> UC10
+    Adm --> UC11
+    Adm --> UC6
+
+    UC8a -.->|"«extend»<br/>[aprovação]"| UC8
+    UC_Fb -.->|"«extend»<br/>[rejeição]"| UC8
+    UC_Fb -.->|"«extend»<br/>[rejeição]"| UC9
+    UC10 -.->|"«include»"| UC10a
+    UC8 -.->|"«include»"| UC12
+    UC9 -.->|"«include»"| UC12
+    UC10 -.->|"«include»"| UC12
+    UC11 -.->|"«include»"| UC12
+    UC13 -.->|"«extend»<br/>[marco atingido]"| UC10
+    UC12 --> Mail
+    UC13 --> Mail
+
+    N1["📝 Art. 4º I: aditivo só entre 4 e 2<br/>semanas antes do término do estágio<br/>ativo."]
+    N1 -.- UC3
+    N2["📝 Relatório parcial, termo de realização,<br/>relatório final ou termo de rescisão,<br/>conforme elegibilidade do estágio."]
+    N2 -.- UC4
+
+    classDef actor fill:#fff,stroke:#333,color:#000
+    classDef system fill:#eef,stroke:#557,stroke-dasharray:4 2,color:#000
+    classDef uc fill:#fefece,stroke:#a80036,color:#000
+    classDef note fill:#fbfb77,stroke:#999,color:#000
+    class Aluno,Adm actor
+    class Drive,Mail system
+    class UC1,UC2,UC3,UC4,UC5,UC6,UC_Store,UC7,UC8,UC8a,UC9,UC10,UC10a,UC11,UC_Fb,UC12,UC13 uc
+    class N1,N2 note

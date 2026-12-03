@@ -267,36 +267,6 @@ class GeminiService:
         return ""
 
     # ------------------------------------------------------------------
-    # Fase 3 (modelo fine-tunado) — DESATIVADA. Ver ARQUITETURA_3_FASES.md.
-    # Mantido comentado para ser reativado quando o treinamento existir.
-    # ------------------------------------------------------------------
-    # async def validate_certificate_with_tuned_model(
-    #     self,
-    #     certificate_text: str,
-    #     tuned_model_name: str,
-    #     context: CertificateContext,
-    # ) -> dict[str, Any]:
-    #     """
-    #     Segunda camada: reavalia o texto extraído com o modelo especializado.
-    #     Reutiliza o mesmo schema/regras da Fase 1 para que o resultado seja
-    #     intercambiável com `analyze_certificate_file`.
-    #     """
-    #     prompt = (
-    #         f"{context.to_prompt()}\n\nTexto transcrito do documento:\n"
-    #         f"{certificate_text}"
-    #     )
-    #     response = await self._generate(
-    #         tuned_model_name, prompt, self._structured_config()
-    #     )
-    #     result = self._extract_json(response)
-    #     if not self._is_meaningful(result):
-    #         return {}
-    #     result["raw_text"] = certificate_text
-    #     result["model_used"] = tuned_model_name
-    #     result["tuned_model_used"] = True
-    #     return self._normalize(result, context)
-
-    # ------------------------------------------------------------------
     # Parsing / normalização
     # ------------------------------------------------------------------
     def _extract_json(self, response: Any) -> dict[str, Any]:

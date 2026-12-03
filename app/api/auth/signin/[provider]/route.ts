@@ -23,7 +23,8 @@ export async function GET(
     `/api/auth/signin/${provider}`,
     authUrl,
   );
-  if (new URL(req.url).origin !== canonicalSignInUrl.origin) {
+  const requestHost = req.headers.get("host")?.toLowerCase();
+  if (requestHost !== canonicalSignInUrl.host.toLowerCase()) {
     return NextResponse.redirect(canonicalSignInUrl);
   }
 

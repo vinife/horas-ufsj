@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026/Arch Linux) (preloaded format=pdflatex 2026.11.13)  16 NOV 2026 18:06
+This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026/Arch Linux) (preloaded format=pdflatex 2026.11.27)  3 DEC 2026 18:09
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -1317,13 +1317,13 @@ Overfull \hbox (3.67384pt too wide) in paragraph at lines 116--116
  []
 
 [29]
-<files/06-casos-de-uso.pdf, id=439, 602.25pt x 1020.93419pt>
+<files/06-casos-de-uso.pdf, id=435, 602.25pt x 1020.93419pt>
 File: files/06-casos-de-uso.pdf Graphic file (type pdf)
 <use files/06-casos-de-uso.pdf>
 Package pdftex.def Info: files/06-casos-de-uso.pdf  used on input line 161.
 (pdftex.def)             Requested size: 313.2545pt x 531.02904pt.
  [30] [31 <./files/06-casos-de-uso.pdf>]
-<files/data_model_er.png, id=466, 2360.82pt x 2547.5175pt>
+<files/data_model_er.png, id=462, 2360.82pt x 2547.5175pt>
 File: files/data_model_er.png Graphic file (type png)
 <use files/data_model_er.png>
 Package pdftex.def Info: files/data_model_er.png  used on input line 181.
@@ -1333,84 +1333,86 @@ Package pdftex.def Info: files/data_model_er.png  used on input line 181.
 
  (./07_arquitetura.tex
 Cap\'{\i }tulo 7.
-
-Overfull \hbox (7.10487pt too wide) in paragraph at lines 46--47
- [][] 
- []
-
+<files/01-arquitetura-c4-container.png, id=473, 2360.82pt x 4083.255pt>
+File: files/01-arquitetura-c4-container.png Graphic file (type png)
+<use files/01-arquitetura-c4-container.png>
+Package pdftex.def Info: files/01-arquitetura-c4-container.png  used on input l
+ine 21.
+(pdftex.def)             Requested size: 306.98943pt x 530.9664pt.
 [34
 
 
 
 
-] [35]
-<files/02-sequencia-submissao-triagem.png, id=494, 2360.82pt x 1517.67pt>
+] [35 <./files/01-arquitetura-c4-container.png>] [36]
+<files/02-sequencia-submissao-triagem.png, id=498, 2360.82pt x 1517.67pt>
 File: files/02-sequencia-submissao-triagem.png Graphic file (type png)
 <use files/02-sequencia-submissao-triagem.png>
 Package pdftex.def Info: files/02-sequencia-submissao-triagem.png  used on inpu
-t line 88.
+t line 63.
 (pdftex.def)             Requested size: 454.9726pt x 292.48238pt.
- [36]
-<files/03-estados-certificado.png, id=505, 1851.91875pt x 3950.76pt>
+<files/03-estados-certificado.png, id=500, 1851.91875pt x 3950.76pt>
 File: files/03-estados-certificado.png Graphic file (type png)
 <use files/03-estados-certificado.png>
-Package pdftex.def Info: files/03-estados-certificado.png  used on input line 9
-7.
+Package pdftex.def Info: files/03-estados-certificado.png  used on input line 7
+2.
 (pdftex.def)             Requested size: 232.30876pt x 495.59203pt.
-<files/04-estados-estagio.png, id=507, 2360.82pt x 2430.07875pt>
+ [37]
+<files/04-estados-estagio.png, id=510, 2360.82pt x 2430.07875pt>
 File: files/04-estados-estagio.png Graphic file (type png)
 <use files/04-estados-estagio.png>
-Package pdftex.def Info: files/04-estados-estagio.png  used on input line 106.
+Package pdftex.def Info: files/04-estados-estagio.png  used on input line 81.
 (pdftex.def)             Requested size: 386.74472pt x 398.09055pt.
- [37 <./files/02-sequencia-submissao-triagem.png (PNG copy)>]
-[38 <./files/03-estados-certificado.png (PNG copy)>] [39 <./files/04-estados-es
-tagio.png (PNG copy)>] [40
+ [38 <./files/02-sequencia-submissao-triagem.png (PNG copy)>] [39 <./files/03-e
+stados-certificado.png (PNG copy)>] [40 <./files/04-estados-estagio.png (PNG co
+py)>] [41
 
 ]
-<files/07-implantacao-docker.png, id=526, 2360.82pt x 2505.36pt>
+<files/07-implantacao-docker.png, id=528, 786.94pt x 784.9325pt>
 File: files/07-implantacao-docker.png Graphic file (type png)
 <use files/07-implantacao-docker.png>
-Package pdftex.def Info: files/07-implantacao-docker.png  used on input line 13
-3.
-(pdftex.def)             Requested size: 400.28943pt x 424.79694pt.
- [41 <./files/07-implantacao-docker.png (PNG copy)>]
-<files/tela-discente-desktop.png, id=535, 1897.0875pt x 1384.17125pt>
+Package pdftex.def Info: files/07-implantacao-docker.png  used on input line 10
+8.
+(pdftex.def)             Requested size: 409.48734pt x 408.44272pt.
+
+[42 <./files/07-implantacao-docker.png>]
+<files/tela-discente-desktop.png, id=539, 1897.0875pt x 1384.17125pt>
 File: files/tela-discente-desktop.png Graphic file (type png)
 <use files/tela-discente-desktop.png>
-Package pdftex.def Info: files/tela-discente-desktop.png  used on input line 14
-7.
+Package pdftex.def Info: files/tela-discente-desktop.png  used on input line 12
+2.
 (pdftex.def)             Requested size: 292.45343pt x 213.39566pt.
-<files/tela-discente-celular.png, id=537, 1183.42125pt x 2565.585pt>
+<files/tela-discente-celular.png, id=540, 1183.42125pt x 2565.585pt>
 File: files/tela-discente-celular.png Graphic file (type png)
 <use files/tela-discente-celular.png>
-Package pdftex.def Info: files/tela-discente-celular.png  used on input line 14
-8.
+Package pdftex.def Info: files/tela-discente-celular.png  used on input line 12
+3.
 (pdftex.def)             Requested size: 98.4316pt x 213.39566pt.
-<files/tela-professor-desktop.png, id=539, 1897.0875pt x 1384.17125pt>
+<files/tela-professor-desktop.png, id=542, 1897.0875pt x 1384.17125pt>
 File: files/tela-professor-desktop.png Graphic file (type png)
 <use files/tela-professor-desktop.png>
 Package pdftex.def Info: files/tela-professor-desktop.png  used on input line 1
-57.
+32.
 (pdftex.def)             Requested size: 292.45343pt x 213.39566pt.
-<files/tela-professor-celular.png, id=540, 1183.42125pt x 2565.585pt>
+<files/tela-professor-celular.png, id=543, 1183.42125pt x 2565.585pt>
 File: files/tela-professor-celular.png Graphic file (type png)
 <use files/tela-professor-celular.png>
 Package pdftex.def Info: files/tela-professor-celular.png  used on input line 1
-58.
+33.
 (pdftex.def)             Requested size: 98.4316pt x 213.39566pt.
-) [42 <./files/tela-discente-desktop.png> <./files/tela-discente-celular.png>]
-[43 <./files/tela-professor-desktop.png> <./files/tela-professor-celular.png>]
+) [43 <./files/tela-discente-desktop.png> <./files/tela-discente-celular.png>] 
+[44 <./files/tela-professor-desktop.png> <./files/tela-professor-celular.png>] 
 (./main.bbl (./main.brf)
 \tf@brf=\write6
 \openout6 = `main.brf'.
 
 
 bibitemlist
-[44
+[45
 
 
 
-] [45]) [46]
+] [46]) [47]
 \tf@lof=\write7
 \openout7 = `main.lof'.
 
@@ -1437,14 +1439,14 @@ L3 programming layer <2020/03/25>
 LaTeX Warning: There were undefined references.
 
 Package rerunfilecheck Info: File `main.brf' has not changed.
-(rerunfilecheck)             Checksum: 3C81B3AD2C148CBDE23EA74E8AED3526;3095.
+(rerunfilecheck)             Checksum: BE3BF7CDC7F7ACD8C080586571E5A8AC;2959.
  ) 
 Here is how much of TeX's memory you used:
- 28422 strings out of 469495
- 521859 string characters out of 5470097
- 964625 words of memory out of 5000000
- 56267 multiletter control sequences out of 15000+600000
- 711072 words of font info for 85 fonts, out of 8000000 for 9000
+ 28335 strings out of 469495
+ 520561 string characters out of 5470097
+ 962986 words of memory out of 5000000
+ 56184 multiletter control sequences out of 15000+600000
+ 706809 words of font info for 84 fonts, out of 8000000 for 9000
  16 hyphenation exceptions out of 8191
  113i,12n,121p,1241b,829s stack positions out of 10000i,1000n,20000p,200000b,200000s
 </usr/share/texmf-dist/fonts/type1/public/lm/lmbx10.pfb></usr/share/texmf-dis
@@ -1456,10 +1458,10 @@ lic/lm/lmri10.pfb></usr/share/texmf-dist/fonts/type1/public/lm/lmri12.pfb></usr
 /type1/public/lm/lmss17.pfb></usr/share/texmf-dist/fonts/type1/public/lm/lmssbx
 10.pfb></usr/share/texmf-dist/fonts/type1/public/lm/lmsy10.pfb></usr/share/texm
 f-dist/fonts/type1/public/lm/lmtt12.pfb>
-Output written on main.pdf (47 pages, 2312049 bytes).
+Output written on main.pdf (48 pages, 2452105 bytes).
 PDF statistics:
- 982 PDF objects out of 1000 (max. 8388607)
- 884 compressed objects within 9 object streams
- 223 named destinations out of 1000 (max. 500000)
- 587 words of extra memory for PDF output out of 10000 (max. 10000000)
+ 974 PDF objects out of 1000 (max. 8388607)
+ 872 compressed objects within 9 object streams
+ 220 named destinations out of 1000 (max. 500000)
+ 592 words of extra memory for PDF output out of 10000 (max. 10000000)
 

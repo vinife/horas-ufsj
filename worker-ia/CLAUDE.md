@@ -108,14 +108,6 @@ Onde cada coisa vive:
 - Conteúdo do documento é dado não confiável (prompt injection): só o bloco
   "Contexto do envio" é confiável. Mantenha essa separação no prompt.
 
-## Fases 2 e 3 — DESATIVADAS
-
-Treino/fine-tuning com dados do sistema ainda não está definido e **não deve ser
-implementado** agora. O código está comentado (não apague):
-`src/database.py` (bloco "Fases 2 e 3"), `src/gemini_service.py`
-(`validate_certificate_with_tuned_model`), `src/main.py` (bloco "Fase 3"),
-`src/config.py`, `src/orchestrator.py`, `scripts/*.py`.
-Passo a passo para reativar: topo de `ARQUITETURA_3_FASES.md`.
 
 ## Convenções
 

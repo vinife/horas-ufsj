@@ -50,12 +50,9 @@
 \backcite {bullmq}{{25}{5.1}{quadro.5.1}}
 \backcite {python}{{25}{5.1}{quadro.5.1}}
 \backcite {gemini}{{25}{5.1}{quadro.5.1}}
-\backcite {gmailapi}{{25}{5.1}{quadro.5.1}}
-\backcite {googlecloud}{{25}{5.1}{quadro.5.1}}
 \backcite {richards2020}{{34}{7.1}{figure.7.5}}
 \backcite {nextjs}{{35}{7.2}{section.7.2}}
-\backcite {googledrive}{{35}{7.2}{section.7.2}}
-\backcite {gemini}{{35}{7.3}{section.7.3}}
+\backcite {googledrive}{{36}{7.2}{section.7.2}}
+\backcite {gemini}{{36}{7.3}{section.7.3}}
 \backcite {lgpd2018}{{36}{7.3}{section.7.3}}
-\backcite {bullmq}{{36}{7.4}{Item.8}}
-\backcite {gmailapi}{{40}{7.5}{section.7.5}}
+\backcite {bullmq}{{37}{7.4}{Item.8}}

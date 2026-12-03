@@ -1,33 +1,47 @@
 ---
-config:
-  theme: default
+title: Implantacao Docker
 ---
 flowchart TB
     subgraph Servidor["Servidor de Produção"]
-        subgraph Web["Container: ufsj_web"]
-            WebApp["Next.js App<br/>(porta 3000)"]
+        subgraph CaddyNode["Container ufsj_caddy"]
+            Caddy["Caddy 2"]
         end
-        subgraph Postgres["Container: ufsj_postgres"]
+        subgraph WebNode["Container ufsj_web"]
+            WebApp["Next.js"]
+        end
+        subgraph PostgresNode["Container ufsj_postgres"]
             PG[("PostgreSQL 16")]
         end
-        subgraph Redis["Container: ufsj_redis"]
-            RedisQ[["Redis 7"]]
+        subgraph RedisNode["Container ufsj_redis"]
+            RedisQ[("Redis 7")]
         end
-        subgraph WorkerNode["Worker Python<br/>(executado separadamente)"]
+        subgraph WorkerNode["Container ufsj_worker"]
             WorkerApp["worker-ia"]
+        end
+        subgraph MailNode["Container ufsj_mail_worker"]
+            MailApp["SMTP / IMAP"]
+        end
+        subgraph BackupNode["Container ufsj_backup"]
+            BackupApp["Backup diário"]
         end
     end
 
     Drive{{"Google Drive API"}}
     Gemini{{"Gemini API"}}
+    MailServer{{"Servidor SMTP / IMAP"}}
+    Internet{{"Usuários"}}
 
-    WebApp -->|DATABASE_URL| PG
-    WebApp -->|"REDIS_URL (enfileira jobs)"| RedisQ
-    WorkerApp -->|consome jobs| RedisQ
-    WorkerApp -->|"atualiza certificados<br/>(conexão direta)"| PG
-    WorkerApp -->|download de arquivos| Drive
-    WorkerApp -->|análise de certificados| Gemini
-    WebApp -->|upload de arquivos| Drive
-
-
-    style WorkerNode fill:#ffffe0,stroke:#999,color:#000
+    Internet -->|"HTTPS"| Caddy
+    Caddy -->|"proxy"| WebApp
+    WebApp -->|"DATABASE_URL"| PG
+    WebApp -->|"REDIS_URL"| RedisQ
+    WebApp -->|"arquivos"| Drive
+    WorkerApp -->|"consome filas"| RedisQ
+    WorkerApp -->|"banco direto"| PG
+    WorkerApp -->|"download"| Drive
+    WorkerApp -->|"análise"| Gemini
+    MailApp -->|"SMTP"| MailServer
+    MailApp -->|"IMAP"| MailServer
+    MailApp -->|"DATABASE_URL"| PG
+    MailApp -->|"consome filas"| RedisQ
+    BackupApp -->|"pg_dump"| PG

@@ -18,7 +18,6 @@ flowchart LR
         DriveService["drive_service.py"]
         GeminiService["gemini_service.py"]
         Main["main.py<br/>(worker)"]
-        Orchestrator["orchestrator.py"]
     end
 
     ApiRoutes -->|valida sessão/permissões| Auth
@@ -30,7 +29,5 @@ flowchart LR
     Main --> Database
     Main --> DriveService
     Main --> GeminiService
-    Orchestrator --> Database
-    Orchestrator --> GeminiService
 
     Database -->|"mesmo schema/<br/>banco PostgreSQL"| Prisma

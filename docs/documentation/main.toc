@@ -59,12 +59,12 @@
 \contentsline {chapter}{\chapternumberline {7}\MakeTextUppercase []{Arquitetura e Desenvolvimento}}{34}{chapter.7}%
 \contentsline {section}{\numberline {7.1}Visão geral da arquitetura}{34}{section.7.1}%
 \contentsline {section}{\numberline {7.2}Módulo web}{35}{section.7.2}%
-\contentsline {section}{\numberline {7.3}Módulo de inteligência artificial}{35}{section.7.3}%
-\contentsline {section}{\numberline {7.4}Fluxo de processamento}{36}{section.7.4}%
-\contentsline {section}{\numberline {7.5}Notificações por e-mail}{40}{section.7.5}%
-\contentsline {section}{\numberline {7.6}Segurança e controle de acesso}{40}{section.7.6}%
-\contentsline {section}{\numberline {7.7}Implantação}{41}{section.7.7}%
-\contentsline {section}{\numberline {7.8}Telas do sistema}{42}{section.7.8}%
+\contentsline {section}{\numberline {7.3}Módulo de inteligência artificial}{36}{section.7.3}%
+\contentsline {section}{\numberline {7.4}Fluxo de processamento}{37}{section.7.4}%
+\contentsline {section}{\numberline {7.5}Notificações por e-mail}{41}{section.7.5}%
+\contentsline {section}{\numberline {7.6}Segurança e controle de acesso}{41}{section.7.6}%
+\contentsline {section}{\numberline {7.7}Implantação}{42}{section.7.7}%
+\contentsline {section}{\numberline {7.8}Telas do sistema}{43}{section.7.8}%
 \vspace {\cftbeforechapterskip }
 \setlength {\cftchapterindent }{\cftlastnumwidth } \setlength {\cftchapternumwidth }{2em}
-\contentsline {chapter}{\MakeTextUppercase []{Refer\^encias}}{44}{section*.12}%
+\contentsline {chapter}{\MakeTextUppercase []{Refer\^encias}}{45}{section*.12}%

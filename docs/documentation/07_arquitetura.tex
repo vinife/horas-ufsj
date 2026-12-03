@@ -18,32 +18,7 @@ O sistema segue a arquitetura baseada em serviços apresentada na \autoref{subse
 \caption{Visão geral da arquitetura do sistema}
 \label{fig:arquitetura}
 \centering
-\begin{tikzpicture}[
-  node distance=1.2cm and 1.6cm,
-  box/.style={draw, rounded corners, align=center, minimum width=3.2cm, minimum height=1.1cm, font=\small},
-  ext/.style={box, dashed},
-  store/.style={box, fill=gray!15},
-  seta/.style={-{Stealth[length=2.2mm]}, thick},
-  rot/.style={font=\scriptsize, align=center}
-]
-\node[box] (usuarios) {Usuários\\(discentes e professores)};
-\node[box, below=of usuarios] (web) {Módulo web\\Next.js / TypeScript};
-\node[store, below left=1.4cm and 0.6cm of web] (db) {PostgreSQL};
-\node[store, below right=1.4cm and 0.6cm of web] (redis) {Redis\\(filas BullMQ)};
-\node[box, below=1.4cm of redis] (worker) {Módulo de IA\\\textit{worker} Python};
-\node[ext, right=of worker] (gemini) {Google\\Gemini API};
-% [IMPORTACAO-EMAIL-REMOVIDO] original: {Gmail API\\(caixas das modalidades)}
-\node[ext, right=2.2cm of web] (gmail) {Gmail API\\(envio de avisos)};
-
-\draw[seta] (usuarios) -- node[rot, right] {HTTPS} (web);
-\draw[seta] (web) -- node[rot, left] {Prisma} (db);
-\draw[seta] (web) -- node[rot, right] {enfileira\\tarefas} (redis);
-\draw[seta] (redis) -- node[rot, right] {consome\\tarefas} (worker);
-\draw[seta] (worker) -- node[rot, above] {documentos} (gemini);
-\draw[seta] (worker) -| node[rot, pos=0.25, below] {grava resultados} (db);
-% [IMPORTACAO-EMAIL-REMOVIDO] original: \draw[seta] (gmail) -- node[rot, above] {mensagens\\e anexos} (web);
-\draw[seta] (web) -- node[rot, above] {avisos por\\e-mail} (gmail);
-\end{tikzpicture}
+\includegraphics[width=\textwidth,height=0.75\textheight,keepaspectratio]{files/01-arquitetura-c4-container.png}
 \end{figure}
 
 A escolha desse estilo considerou o porte do sistema e o fato de ser desenvolvido por uma única pessoa. Separar o processamento dos documentos em um serviço próprio permite utilizar Python, linguagem com amplo suporte às bibliotecas de IA, e isola as tarefas demoradas da interface. Por outro lado, o compartilhamento do banco de dados evita a complexidade de manter dados sincronizados entre serviços, que seria exigida em uma arquitetura de microsserviços \cite{richards2020}.
@@ -58,7 +33,7 @@ Na interface do professor, o documento enviado é exibido ao lado das informaç�
 \section{Módulo de inteligência artificial}
 \label{sec:modulo-ia}
 
-O módulo de IA é um \textit{worker} em Python que consome as tarefas da fila de processamento por meio da biblioteca BullMQ para Python, processando uma tarefa por vez. Para cada tarefa, o \textit{worker} obtém o documento da solicitação e o envia ao modelo Gemini 2.5 Flash da API Gemini, junto com instruções que descrevem as informações a extrair e um esquema que define o formato estruturado da resposta \cite{gemini}. O resultado é gravado no banco de dados, e a solicitação passa a estar disponível para análise do professor.
+O módulo de IA é um \textit{worker} em Python que consome as tarefas da fila de processamento por meio da biblioteca BullMQ para Python, processando uma tarefa por vez. Para cada tarefa, o \textit{worker} obtém o documento da solicitação e o envia ao modelo Gemini 3.8 Flash da API Gemini, ou ao modelo Gemini 3.6 Flash em caso de fallback, junto com instruções que descrevem as informações a extrair e um esquema que define o formato estruturado da resposta \cite{gemini}. O resultado é gravado no banco de dados, e a solicitação passa a estar disponível para análise do professor.
 
 As regras das instruções normativas do curso, incluindo a tabela de categorias de atividades complementares, são enviadas ao modelo como instrução de sistema. A cada documento, o \textit{worker} acrescenta um contexto obtido do banco de dados, considerado confiável: a modalidade da solicitação, o nome do discente, o título informado e, no caso da extensão, o projeto e o seu coordenador. A partir desses dados, o modelo transcreve o texto do documento, verifica se ele é um comprovante legível e assinado, confere se o nome do discente corresponde ao informado, identifica o emissor, o período e a carga horária, sugere a categoria da atividade complementar e emite um parecer, acompanhado das justificativas e de um grau de confiança. Os campos que não constam no documento podem ser retornados como nulos, e as propriedades do esquema são ordenadas de modo que as evidências sejam registradas antes do parecer. Caso a resposta estruturada não seja obtida, o \textit{worker} solicita apenas a transcrição do documento e repete a análise sobre o texto transcrito.
 
@@ -109,7 +84,7 @@ O estágio segue um ciclo de vida próprio, representado na \autoref{fig:estados
 \section{Notificações por e-mail}
 \label{sec:integracao-email}
 
-Os avisos por e-mail são enviados a partir de uma conta institucional por meio da Gmail API \cite{gmailapi}. O sistema utiliza uma conta de serviço do Google Cloud com delegação de domínio, autorizada apenas a enviar mensagens em nome do endereço remetente, de modo que nenhuma senha de e-mail é armazenada. As mensagens não são enviadas no momento da operação que as originou: cada aviso é adicionado a uma fila própria do BullMQ e enviado por um consumidor executado no mesmo processo do servidor Next.js, com até três tentativas em caso de falha. Assim, uma indisponibilidade da Gmail API não impede a conclusão da operação que gerou o aviso (RNF07).
+Os avisos por e-mail são enviados por SMTP por meio do Nodemailer. Cada operação gera uma tarefa na fila \texttt{send-mail}, consumida pelo contêiner \texttt{mail-worker}; as credenciais e o remetente são carregados das configurações de e-mail editáveis no painel administrativo. O mesmo processo consulta as caixas institucionais por IMAP, importa anexos pertinentes e registra o histórico no sistema. As mensagens não são enviadas no momento da operação que as originou e falhas de entrega não impedem a conclusão da operação que gerou o aviso (RNF07).
 
 Os avisos imediatos são disparados pelas próprias operações do sistema: as decisões sobre as solicitações do discente (RF17), a conclusão da carga horária exigida em cada modalidade (RF18) e o cadastro de um projeto de extensão, que gera um aviso ao coordenador indicado (RF19). Os demais avisos são agendados na mesma fila: em dias úteis, às 8 horas, cada professor recebe um resumo com as novas solicitações pendentes de suas modalidades, e o administrador, as novas solicitações de acesso (RF20); diariamente, no mesmo horário, o sistema verifica os prazos de estágio e avisa o discente sobre a abertura da janela do Termo Aditivo e a entrega do relatório parcial (RF21). Para evitar avisos repetidos, o sistema registra no banco o momento do último resumo enviado a cada professor e os lembretes de prazo já enviados a cada estágio.
 
@@ -124,7 +99,7 @@ A autenticação é delegada a provedores externos, de modo que o sistema não a
 \section{Implantação}
 \label{sec:implantacao}
 
-O sistema é executado em contêineres Docker, orquestrados pelo Docker Compose, conforme a \autoref{fig:implantacao}. São definidos três contêineres: o módulo web, construído a partir da aplicação Next.js e exposto na porta 3000; o banco de dados PostgreSQL 16; e o Redis 7, que mantém as filas do BullMQ. Os dados do banco e do Redis são mantidos em volumes persistentes, preservados entre reinicializações, e as credenciais de acesso ao banco, ao Redis e às APIs do Google são fornecidas por variáveis de ambiente (RNF05). Os consumidores das filas de e-mail e os agendamentos dos avisos periódicos são iniciados junto com o servidor Next.js, no mesmo contêiner, sem exigir um processo adicional. O módulo de IA é executado separadamente e se conecta ao Redis e ao PostgreSQL para consumir as tarefas e gravar os resultados.
+O sistema é executado em contêineres Docker, orquestrados pelo Docker Compose, conforme a \autoref{fig:implantacao}. A implantação inclui os serviços web Next.js, PostgreSQL 16, Redis 7, worker de inteligência artificial em Python, mail-worker para SMTP e IMAP, serviço de backup e o proxy reverso Caddy com HTTPS automático. Os dados do banco, do Redis e dos certificados são mantidos em volumes persistentes ou no Google Drive. As credenciais são fornecidas por variáveis de ambiente e pelas configurações protegidas do sistema (RNF05). O worker de IA consume a fila de certificados separadamente, enquanto o mail-worker possui processos próprios para envio, importação por IMAP e agendamentos de e-mail.
 
 \begin{figure}[htb]
 \caption{Diagrama de implantação do sistema}
