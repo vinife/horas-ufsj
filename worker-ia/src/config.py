@@ -47,16 +47,20 @@ def _env_float(name: str, default: float) -> float:
         return default
 
 
+def _is_ai_email_evaluation_enabled() -> bool:
+    return (
+        os.getenv("AI_EMAIL_EVALUATION_ENABLED", "false").strip().lower() == "true"
+        and os.getenv("APP_ENV", "").strip().lower() == "development"
+    )
+
+
 class Config:
     def __init__(self) -> None:
         # Garante que o arquivo .env seja lido
         load_dotenv()
 
         self.redis_url = _env_str("REDIS_URL", "redis://localhost:6379")
-        self.ai_email_evaluation_enabled = (
-            os.getenv("AI_EMAIL_EVALUATION_ENABLED", "false").strip().lower() == "true"
-            and os.getenv("NODE_ENV", "").strip().lower() != "production"
-        )
+        self.ai_email_evaluation_enabled = _is_ai_email_evaluation_enabled()
         # Precisa ser igual ao QUEUE_NAME de horas-ufsj/lib/queue.ts
         self.queue_name = _env_str("QUEUE_NAME", "certificados")
         self.drive_service_account_file = os.getenv(

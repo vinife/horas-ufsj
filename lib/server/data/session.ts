@@ -64,6 +64,7 @@ export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
     id: user.id,
     name: user.name ?? session.name,
     email: user.email ?? session.email,
+    provider: session.provider,
     role: isAdmin ? "admin" : "student",
     accessStatus: user.accessStatus,
     permissions,

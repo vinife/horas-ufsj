@@ -9,6 +9,7 @@ export type AuthUser = {
   id: string;
   name?: string;
   email?: string;
+  provider: "google" | "institucional" | "demo";
   role: "student" | "admin";
   accessStatus: "PENDING" | "APPROVED" | "REJECTED";
   permissions: AdminPermissions;

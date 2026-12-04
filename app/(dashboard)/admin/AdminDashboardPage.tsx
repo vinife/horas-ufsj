@@ -226,7 +226,7 @@ export default function AdminDashboardPage() {
           {activeTabId === "Complementar" && (
             <div className="flex min-h-0 flex-col gap-3">
               {authUser?.permissions.canManageComplementar ? <EmailImportPanel modality="COMPLEMENTAR" /> : null}
-              {authUser?.permissions.canManageComplementar ? (
+              {authUser?.provider !== "demo" && authUser?.permissions.canManageComplementar ? (
                 <div className="flex justify-end">
                   <Button asChild intent="tertiary">
                     <Link href="/admin/avaliacao-ia">Avaliar respostas da IA</Link>

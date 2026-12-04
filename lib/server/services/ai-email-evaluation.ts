@@ -14,7 +14,15 @@ const SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
 const REDIRECT_URI = `${process.env.AUTH_URL}/api/admin/ai-evaluation/callback`;
 
 export function isAiEmailEvaluationEnabled() {
-  return process.env.NODE_ENV !== "production" && process.env.AI_EMAIL_EVALUATION_ENABLED === "true";
+  return process.env.APP_ENV === "development" && process.env.AI_EMAIL_EVALUATION_ENABLED === "true";
+}
+
+export async function requireAiEvaluationAdmin() {
+  const context = await requireAdmin("canManageComplementar");
+  if (context.session.provider === "demo") {
+    throw forbidden("A avaliação não está disponível para contas de demonstração.");
+  }
+  return context;
 }
 
 function oauthClient() {
@@ -26,7 +34,7 @@ function oauthClient() {
 
 export async function createGmailAuthorizationUrl() {
   if (!isAiEmailEvaluationEnabled()) throw forbidden("Ferramenta desativada.");
-  const { admin } = await requireAdmin("canManageComplementar");
+  const { admin } = await requireAiEvaluationAdmin();
   const oauth = oauthClient();
   const state = crypto.randomUUID();
   const redis = await getRedis();
@@ -41,7 +49,7 @@ export async function createGmailAuthorizationUrl() {
 
 export async function finishGmailAuthorization(request: Request) {
   if (!isAiEmailEvaluationEnabled()) throw forbidden("Ferramenta desativada.");
-  const { admin } = await requireAdmin("canManageComplementar");
+  const { admin } = await requireAiEvaluationAdmin();
   const url = new URL(request.url);
   const state = url.searchParams.get("state");
   const code = url.searchParams.get("code");
@@ -68,7 +76,7 @@ export async function finishGmailAuthorization(request: Request) {
 }
 
 async function gmailForCurrentAdmin() {
-  const { admin } = await requireAdmin("canManageComplementar");
+  const { admin } = await requireAiEvaluationAdmin();
   const redis = await getRedis();
   const stored = await redis.get(`ai-eval:gmail-token:${admin.id}`);
   if (!stored) return null;
@@ -151,7 +159,7 @@ function isGoogleQuotaExceeded(error: unknown) {
 }
 
 export async function getAiEmailEvaluationData() {
-  const { admin } = await requireAdmin("canManageComplementar");
+  const { admin } = await requireAiEvaluationAdmin();
   const redis = await getRedis();
   const stored = await redis.get(`ai-eval:gmail-token:${admin.id}`);
   const connectedEmail = stored
@@ -425,7 +433,7 @@ export async function importAiEvaluationEmails() {
 
 export async function disconnectAiEvaluationGmail() {
   if (!isAiEmailEvaluationEnabled()) throw forbidden("Ferramenta desativada.");
-  const { admin } = await requireAdmin("canManageComplementar");
+  const { admin } = await requireAiEvaluationAdmin();
   const redis = await getRedis();
   const key = `ai-eval:gmail-token:${admin.id}`;
   const stored = await redis.get(key);
@@ -439,7 +447,7 @@ export async function disconnectAiEvaluationGmail() {
 
 export async function saveAiEvaluationReview(input: { gmailMessageId: string; humanDecision: "APPROVED" | "REJECTED" }) {
   if (!isAiEmailEvaluationEnabled()) throw forbidden("Ferramenta desativada.");
-  const { admin, session } = await requireAdmin("canManageComplementar");
+  const { admin, session } = await requireAiEvaluationAdmin();
   await db.$transaction(async (tx) => {
     const before = await tx.aiEvaluationReview.findUnique({ where: { gmailMessageId: input.gmailMessageId } });
     if (!before || !before.aiDecision) {

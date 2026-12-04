@@ -99,6 +99,7 @@ services:
     env_file: .env
     environment:
       NODE_ENV: production
+      APP_ENV: ${APP_ENV:-production}
       SERVICE_NAME: web
       DATABASE_URL: *app-postgres-url
       REDIS_URL: redis://redis:6379
@@ -147,7 +148,7 @@ services:
         condition: service_healthy
     logging: *logging
 
-  # Worker de IA (Python): consome "certificados" e, só fora de produção quando habilitado, "avaliacao-ia".
+  # Worker de IA (Python): consome "certificados" e "avaliacao-ia" só com APP_ENV=development e a flag ligada.
   # Recebe só as variáveis de que precisa (menor privilégio).
   worker:
     build: ./worker-ia
@@ -156,6 +157,7 @@ services:
     restart: unless-stopped
     environment:
       NODE_ENV: production
+      APP_ENV: ${APP_ENV:-production}
       # Sem "?schema=public": o libpq (psycopg2) rejeita esse parâmetro.
       DATABASE_URL: *app-postgres-url
       REDIS_URL: redis://redis:6379

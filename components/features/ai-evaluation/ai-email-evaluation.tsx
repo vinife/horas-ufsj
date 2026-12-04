@@ -110,7 +110,7 @@ export function AiEmailEvaluation({
       </div>
 
       {!enabled ? (
-        <Card><Card.Content className="py-6 text-sm">Ferramenta desativada. Para habilitar durante o desenvolvimento, defina <code>AI_EMAIL_EVALUATION_ENABLED=true</code> e use um ambiente diferente de produção.</Card.Content></Card>
+        <Card><Card.Content className="py-6 text-sm">Ferramenta desativada. Para habilitar durante o desenvolvimento, defina <code>APP_ENV=development</code> e <code>AI_EMAIL_EVALUATION_ENABLED=true</code>.</Card.Content></Card>
       ) : (
         <>
           <Card>

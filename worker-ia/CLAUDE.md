@@ -51,7 +51,7 @@ Mudou o `schema.prisma` ou o enum? Ajuste o worker **no mesmo commit**.
    `UPDATE`/`DELETE` nela.
 
 A ferramenta temporária de avaliação também publica `{evaluation_id}` na fila
-`avaliacao-ia` quando `AI_EMAIL_EVALUATION_ENABLED=true` fora de produção. Essa
+`avaliacao-ia` quando `APP_ENV=development` e `AI_EMAIL_EVALUATION_ENABLED=true`. Essa
 fila analisa anexos armazenados em `AiEvaluationReview` pelo mesmo Gemini e pelas
 mesmas regras, sem criar nem alterar certificados oficiais.
 
